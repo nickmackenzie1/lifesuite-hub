@@ -27,10 +27,12 @@ data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and 
   before designing or building a screen; change it by pull request, saying why.
 - When the user mentions an idea, add it to the bottom of `docs/HANDOFF.md`.
 
-## How it's built (same as the apps)
-- Node 22, **no npm dependencies** in the app itself (dev-only tools for tests are fine). Storage is `node:sqlite`.
-- One Docker container on the Synology, deployed the same way as THING and CRATE DIGGER (push to `main` → CI → `stable`
-  → the NAS follows `stable`).
+## How the Hub is built
+- Node 22, **no npm dependencies** in the Hub itself (dev-only tools for tests are fine). Storage is `node:sqlite`.
+- Rooms may use their own stack: Desk and Stereo are plain Node like the Hub; Library is TypeScript + Express +
+  better-sqlite3 with a Preact PWA (repo `keeper`). The shared rules above are about behaviour and look, not stack.
+- One Docker container on the Synology, deployed like Desk and Stereo (push to `main` → CI → `stable` → the NAS follows
+  `stable` with `deploy.sh`).
 - The user develops on Windows.
 
 ## Commits

@@ -20,7 +20,8 @@ request.
 ## Setting it up on the NAS
 
 1. **Cloudflare tunnel:** in Zero Trust → Networks → Tunnels, on the tunnel Library already uses, add a public hostname
-   `hub.mackenzie.house` → `http://<NAS address>:8686`.
+   `hub.mackenzie.house` → `http://localhost:8686` (Library's `cloudflared` runs with host networking, so it reaches the
+   Hub the way the NAS itself does).
 2. **Cloudflare Access:** Zero Trust → Access → Applications → add a self-hosted app for `hub.mackenzie.house` with a
    policy allowing the family's emails. Copy its **Application Audience (AUD) tag**.
 3. **On the NAS:**

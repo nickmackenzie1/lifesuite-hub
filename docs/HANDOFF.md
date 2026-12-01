@@ -27,8 +27,8 @@ members and control which apps they can use.
 ## Open questions
 - **Guests?** Will anyone outside the household ever get in (grandparents seeing photos, a babysitter checking a
   recipe)? If yes, the hub needs a guest level from the start.
-- **Who owns the record list?** Library's vinyl section or the Discogs collection CRATE DIGGER syncs. One must be the
-  source of truth; the other reads it.
+- ~~Who owns the record list?~~ Answered by the code (2026-12-01): **Library owns it.** Library syncs the Discogs
+  collection and wantlist and already serves them read-only at `/api/share/records` (with `SHARE_TOKEN`) for Stereo.
 - **Kids' accounts:** when, and what they can open.
 - ~~Name~~: decided 2026-11-30. The suite is **the House**; every app is named after a room or thing in a house
   (Hub, Library, Stereo, Desk, Kitchen, Manual, Corkboard, Fridge, Stickers, Ledger, Porch, Cabinet, Almanac). The list
