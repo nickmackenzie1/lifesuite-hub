@@ -77,3 +77,21 @@ members and control which apps they can use.
 - One hunt list for thrift trips (Library's DVD upgrades + the Discogs wantlist + books/games), a view across apps.
 - Books and board games as sections of Library rather than new apps.
 - Home Assistant if lights, sensors or the thermostat ever come into it.
+
+## Ideas: the hub as the house's app shelf (user, 2026-11-30)
+"The ability to pull from the repos the latest versions, keep them updated if auto update is selected, install new
+ones, get patch notes, announcements of new ones etc, plugins too that apply to whatever. Make it sick."
+- **Versions from GitHub Releases.** Each app's CI already tags green builds and publishes a release with notes
+  (CRATE DIGGER does). The hub reads those: what's running (the app's manifest) vs the newest release.
+- **Updates, auto or by hand, per app.** Auto-update on/off and a quiet window ("overnight"). Only releases that passed
+  CI. If a new version doesn't start, the old one keeps running.
+- **How the hub actually updates an app (decide):** (a) the hub gets the Docker socket and runs the updates itself
+  (simple, but the hub can then do anything to the NAS); (b) safer: the hub only writes "app X should be on version Y"
+  and each app's own deploy.sh, already polling every few minutes, reads it and does the update. Leaning (b).
+- **Installing new apps** from a catalogue (a list of the suite's repos): clone, write its .env from the hub's keys,
+  start it, register it in the directory.
+- **Patch notes and announcements** on a notices board: release notes from every app, plus "new on the shelf".
+- **Plugins that apply to whatever:** suite plugins any app's shared core can load (holo foil cards, a now-playing band,
+  suite themes), switched on per app from the hub.
+- **Design:** the Library look: black and white, one vibrant purple, uneasy-not-creepy, dry collector humour.
+  First sketch: the "LIFE SUITE hub sketch" design canvas (front room + one app page).
