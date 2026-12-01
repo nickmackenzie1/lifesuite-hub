@@ -1,0 +1,49 @@
+/* LIFE SUITE design tokens. The rules that go with them: docs/DESIGN.md.
+   Fonts: Archivo Black, IBM Plex Mono (400, 500) and Inter (400, 500, 600) from Google Fonts. */
+:root {
+  --ls-ground: #0E0E10;
+  --ls-raised: #151518;
+  --ls-line: #2A2A2E;
+  --ls-line-strong: #3A3A40;
+  --ls-text: #EDEAE3;
+  --ls-text-2: #B8B4AC;
+  --ls-text-3: #9A968E;
+  --ls-accent: #9B6BFF;
+  --ls-accent-soft: #B794FF;
+  --ls-on-accent: #0E0E10;
+
+  --ls-font-title: 'Archivo Black', 'Arial Black', sans-serif;
+  --ls-font-label: 'IBM Plex Mono', ui-monospace, monospace;
+  --ls-font-body: Inter, system-ui, sans-serif;
+
+  --ls-space-1: 8px;
+  --ls-space-2: 16px;
+  --ls-space-3: 24px;
+  --ls-space-4: 32px;
+  --ls-space-5: 40px;
+  --ls-space-6: 64px;
+  --ls-touch: 44px;
+  --ls-content: 1184px;
+}
+
+/* light: the kitchen screen in daylight, and printing */
+:root[data-ls-mode="light"] {
+  --ls-ground: #F2F0EA;
+  --ls-raised: #FFFFFF;
+  --ls-line: #D9D6CE;
+  --ls-line-strong: #B9B5AC;
+  --ls-text: #141416;
+  --ls-text-2: #3D3B37;
+  --ls-text-3: #5E5B55;
+  --ls-accent: #6B3FE0;
+  --ls-accent-soft: #5B30D0;
+  --ls-on-accent: #FFFFFF;
+}
+
+/* the mono label on a folder */
+.ls-label {
+  font: 500 12px/1.4 var(--ls-font-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ls-text-3);
+}

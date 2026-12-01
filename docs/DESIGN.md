@@ -1,0 +1,120 @@
+# LIFE SUITE design rules
+
+How every app in the suite looks, reads and behaves. Read this before you design or build a screen. If something here
+is wrong or missing, change it in a pull request and say why; the rules are meant to grow.
+
+The first sketch of the look is the "LIFE SUITE hub sketch" design canvas (the front room, and one app's page).
+`design/tokens.css` has the values below as CSS variables.
+
+## The feeling
+
+Library set the tone, and the suite follows it: **a quiet government archive in a house where something is slightly
+off.** Think a well-run records office after hours: black and white, typed labels, everything filed, one purple light
+left on. Uneasy, never creepy. Dry, never mean. It should feel like the house has a very organised, slightly too
+self-aware filing clerk.
+
+Three words to check a screen against: **filed, calm, dry.**
+- *Filed:* everything has a place, a label and a number. Nothing floats.
+- *Calm:* nothing shouts, flashes, counts down or nags (see Calm, below).
+- *Dry:* the words have a straight face. The humour is in the understatement.
+
+## Colour
+
+Dark by default. One accent. Colour is for meaning, not decoration.
+
+| Token | Value | Use |
+|---|---|---|
+| `--ls-ground` | `#0E0E10` | The page. Near-black, not pure black. |
+| `--ls-raised` | `#151518` | Cards and panels that sit on the page. |
+| `--ls-line` | `#2A2A2E` | Hairlines, dividers, quiet card borders. |
+| `--ls-line-strong` | `#3A3A40` | Dashed borders, secondary button borders. |
+| `--ls-text` | `#EDEAE3` | Main text. Warm paper white, not pure white. |
+| `--ls-text-2` | `#B8B4AC` | Body copy and descriptions. |
+| `--ls-text-3` | `#9A968E` | Labels, metadata, footers. The faintest text allowed. |
+| `--ls-accent` | `#9B6BFF` | The one purple light: primary buttons, "something new", the current thing. |
+| `--ls-accent-soft` | `#B794FF` | Links. |
+| `--ls-on-accent` | `#0E0E10` | Text on the accent. |
+
+Rules:
+- **One accent per screen, used sparingly.** If three things are purple, none of them is special.
+- **No red, ever, for status.** Errors and warnings use plain words and the normal text colours; something that needs
+  attention gets the accent, not an alarm colour.
+- **No text fainter than `--ls-text-3`** (it passes 4.5:1 on the ground). Don't invent a lighter grey for "subtle".
+- No gradients, glows or drop shadows. Flat surfaces, hairlines.
+- **Light mode** (for the kitchen screen in daylight, printing): ground `#F2F0EA`, text `#141416`, the same purple
+  darkened to `#6B3FE0` so it still passes. Same rules.
+
+## Type
+
+Three faces, three jobs (all on Google Fonts):
+
+| Face | Job | Notes |
+|---|---|---|
+| **Archivo Black** | App names and page titles | Big, tight, confident. Never for body text. |
+| **IBM Plex Mono** | Labels, file numbers, versions, metadata | UPPERCASE, 12–13px, letter-spacing 0.08–0.12em. The "typed label on a folder". |
+| **Inter** | Everything you read | 14–17px, line-height 1.5–1.6. |
+
+- App names are written the way the app spells itself: THING and CRATE DIGGER in capitals, Library as a word.
+- Section headings are mono labels (`ON THE SHELF`, `PATCH NOTES`), not big headings. One big title per page.
+- Numbers that change (versions, counts, times) are in mono so they line up.
+
+## Layout
+
+- **Filed:** a top bar with the app name, where you are as a breadcrumb in mono (`LIFE SUITE / APPS / CRATE DIGGER`),
+  then one title, then sections, each with a mono label.
+- **File numbers** are the suite's signature: a small accent mono label above a page title (`FILE 003 · MUSIC`). Each
+  app has its own number; the hub keeps the list. Use them on page titles, not everywhere.
+- Spacing on an 8px grid: 8, 16, 24, 32, 40, 64. Pages get 32–48px padding; cards 18–22px.
+- Content width up to about 1180px, centred. Every page works at phone width: rows wrap, side panels stack.
+- Square corners. Hairline borders. No rounded pills, no cards floating on shadows.
+
+## Components
+
+- **Cards.** Solid border = something that's here and ours. **Dashed** border = plugged in from outside (Immich,
+  cameras), or not installed yet. The current or newest thing gets the accent border.
+- **Buttons.** Primary: accent background, ground-coloured text, square. Secondary: transparent with a
+  `--ls-line-strong` border. At least 44px tall. Plain verbs: "Install", "Update to 0.2.5", "Open the app".
+- **Toggles and checkboxes.** Native inputs with `accent-color: var(--ls-accent)`, with a real `<label>`.
+- **Notices** (patch notes, announcements): a row with a mono kind label on the left (`PATCH NOTES`, `NEW ON THE
+  SHELF`) and the title and text on the right, divided by hairlines.
+- **Icons:** Lucide, outline, at text size. Icons support a label; they don't replace it.
+
+## Words
+
+The voice is a dry archivist who likes you.
+- **Plain first, joke second.** The label says exactly what it is; a joke may live in the description line underneath,
+  never in the button or the label. "Update to 0.2.5" is the button. "It can wait" is the aside.
+- **Understate.** "Older releases fold away here. They happened. We don't talk about them." Not exclamation marks.
+- **No humour where it could hurt or confuse:** cameras, money, health, anything about the kids' safety, sign-in
+  problems, and anything where something went wrong with your data. Those screens are plain and kind.
+- **Real data only.** No AI-written text, no invented numbers, no filler. If a fact isn't known, show a placeholder
+  while designing (`[VERSION]`) and nothing in the real app.
+- Sentence case for buttons and text; mono labels in capitals.
+- No emoji anywhere.
+
+## Calm (from the suite rules)
+
+- No badge counts, no red dots, no "3 updates!" Updates say "0.2.5 is ready" in the accent, and "it can wait".
+- No countdowns, no streaks, no guilt ("You haven't…").
+- Nothing auto-plays, flashes or moves unless you asked for it. Respect reduced motion.
+- Reminders (the house manual's furnace filter) are gentle and dismissable, and never come back angrier.
+
+## Accessibility (not optional)
+
+- Text meets 4.5:1 (3:1 for 24px and larger). The tokens above already do; don't go fainter.
+- Real buttons, links and inputs with labels. Everything works with the keyboard.
+- Touch targets at least 44px.
+- Colour never carries meaning alone: the dashed border, a label or a word goes with it.
+
+## Each app inside the suite
+
+- **The frame is shared:** top bar, breadcrumb, file number, type, colour, components, words.
+- **The inside can have character.** CRATE DIGGER's themes and Library's skins can change the look of an app's own
+  content, but the frame, the calm rules and accessibility always hold.
+- Each app's own design notes (its CLAUDE.md or HANDOFF.md) point here and only add what's specific to it.
+
+## Open questions
+
+- Does each app get its own accent, or is purple the only accent in the suite?
+- The suite's name and logo (Library's "gap" logo, a shelf of books with one missing and glowing, set the bar).
+- File numbers: who gets which (the sketch used 001 for the house and 003 for CRATE DIGGER).

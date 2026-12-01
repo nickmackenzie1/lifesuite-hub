@@ -22,6 +22,8 @@ data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and 
   model's own memory). Show real sources, credited, or nothing. AI may only do invisible plumbing.
 - **Calm, anxiety-safe UI:** no alarming red, no countdown pressure, no badge counts, no nagging. Plain labels.
 - **No emoji in the UI.** Lucide icons.
+- **Design: `docs/DESIGN.md`** is the look and voice for every app in the suite (tokens in `design/tokens.css`). Read it
+  before designing or building a screen; change it by pull request, saying why.
 - When the user mentions an idea, add it to the bottom of `docs/HANDOFF.md`.
 
 ## How it's built (same as the apps)
