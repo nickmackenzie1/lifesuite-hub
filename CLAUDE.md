@@ -1,0 +1,34 @@
+# LIFE SUITE hub
+
+The hub for the user's family of self-hosted apps (working name "Life Suite"): THING (tasks, life), CRATE DIGGER
+(music), Library (movies and records), and more to come. The hub is shared plumbing: who the family members are, which
+apps each person can open, the app switcher, shared keys and notifications. **It never stores or changes an app's own
+data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and the backlog.
+
+## Rules (from the user, these override everything; they apply to every app in the suite)
+- **One front door: Cloudflare.** The suite is reached through Cloudflare Tunnel + Cloudflare Access (decided
+  2026-11-30; it already works well for Library at keeper.mackenzie.house). No port forwarding, DDNS or Let's Encrypt
+  HTTP challenge. The hub never trusts a Cloudflare header on its own: it verifies the signed
+  `Cf-Access-Jwt-Assertion` token (signature against the team's public keys, audience, expiry) on every request.
+- **Sensitive apps get their own stricter Access rule:** cameras (NVR) and money (budget). Only named accounts, shorter
+  sessions. Never rely on the shared front door alone for these.
+- **Each kind of data has one owner app.** Other apps ask the owner (the hub introduces them); nobody keeps a copy that
+  can drift.
+- **Apps keep working when the hub is down.** Music keeps playing, logs keep logging, a recent sign-in is accepted;
+  only hub features (switcher, admin) pause.
+- **Secrets stay on the NAS only:** `.env`, `certs/`, `data/`. Never commit them or send them to the browser.
+- **Every push gets a new release number:** run `npm run bump` (or `npm run bump minor`) before committing.
+- **Real, curated data only:** no AI-written text in the UI (no generated summaries, trivia or recommendations from a
+  model's own memory). Show real sources, credited, or nothing. AI may only do invisible plumbing.
+- **Calm, anxiety-safe UI:** no alarming red, no countdown pressure, no badge counts, no nagging. Plain labels.
+- **No emoji in the UI.** Lucide icons.
+- When the user mentions an idea, add it to the bottom of `docs/HANDOFF.md`.
+
+## How it's built (same as the apps)
+- Node 22, **no npm dependencies** in the app itself (dev-only tools for tests are fine). Storage is `node:sqlite`.
+- One Docker container on the Synology, deployed the same way as THING and CRATE DIGGER (push to `main` → CI → `stable`
+  → the NAS follows `stable`).
+- The user develops on Windows.
+
+## Commits
+Commit to `main` with a one-line message saying what changed for the user. Keep reformatting in its own commit.

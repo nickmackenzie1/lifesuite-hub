@@ -1,0 +1,79 @@
+# LIFE SUITE hub: handoff
+
+## Where this came from (2026-11-30)
+The user has three self-hosted apps on the Synology (THING, CRATE DIGGER, Library) and wants a whole series of them,
+"Life Suite" (name not final). Each app had its own sign-in, its own copy of the shared core and its own way in from
+outside. The user's idea: a LifeSuite hub that runs first, that the apps connect to, with an admin page to add family
+members and control which apps they can use.
+
+## Decisions so far
+- **The hub is plumbing, not a data store.** It knows who the members are, which apps exist, who may open which app,
+  the shared API keys and the push channel. Tasks stay in THING, music in CRATE DIGGER (`kexp.db` etc.), the shelf in
+  Library.
+- **Front door: Cloudflare Tunnel + Access** for the whole suite ("its working great" for Library). Cloudflare does the
+  login; the hub reads who Cloudflare let in (verified signed token, never a bare header), matches the email to a
+  family member, and applies their app access. So the hub stores no passwords.
+- **Family members and per-app access** are set in the hub's admin page (user, 2026-11-30: "add members and control the
+  apps, add family etc"). Each app decides what's shared by the household and what's personal (the shelf and recipes
+  are shared; your THING tasks and KEXP listening are yours).
+- **Two kinds of apps in the directory:**
+  - *Built* (THING, CRATE DIGGER, Library, Recipes, …): use the hub's sign-in directly and register with a manifest.
+  - *Plugged in* (Immich, a camera app, Paperless-ngx, …): have their own login at first; the hub lists them in the
+    switcher and links to them, and may show small things from their APIs. Single sign-on can come later.
+- **Apps talk to each other through an introduction:** the hub tells app A where app B is and gives it a pass; A then
+  asks B directly. That keeps "one owner per kind of data" real.
+- **Apps survive a hub restart** (see CLAUDE.md).
+
+## Open questions
+- **Guests?** Will anyone outside the household ever get in (grandparents seeing photos, a babysitter checking a
+  recipe)? If yes, the hub needs a guest level from the start.
+- **Who owns the record list?** Library's vinyl section or the Discogs collection CRATE DIGGER syncs. One must be the
+  source of truth; the other reads it.
+- **Kids' accounts:** when, and what they can open.
+- **Name:** "Life Suite" is a working name.
+- **Cameras:** can the Synology handle recording, or should that be on other hardware / Synology's own camera software?
+
+## Backlog: the hub
+1. Hub skeleton: Node 22 server, `node:sqlite`, Docker, behind the Cloudflare Tunnel (e.g. `mackenzie.house` or
+   `hub.mackenzie.house`).
+2. Sign-in from Cloudflare Access: verify `Cf-Access-Jwt-Assertion` (keys from the team's `/cdn-cgi/access/certs`,
+   audience tag, expiry), map email → member.
+3. Admin page: add family members, set which apps each can open.
+4. Directory: each app registers a small manifest (name, address, icon, version, what it can share); a calm app
+   switcher every app can show; a "what's running" page.
+5. First app on the hub: CRATE DIGGER switches to the hub's sign-in. Update its "never expose the NAS" rule to "only
+   through the suite's Cloudflare front door" at the same time.
+6. Keys in one place: API keys (Discogs, ListenBrainz, Genius, setlist.fm, TMDB…) pasted once in the hub; each app gets
+   only the keys it needs. CRATE DIGGER's Settings → Connections moves here.
+7. Library and THING join.
+8. Notifications: one push channel to phones that any app can send through.
+9. Shared core: the shell, themes, notifications and sign-in screen that THING and CRATE DIGGER copy by hand today
+   move into one place; each app pulls a pinned version with a small script (still no npm dependencies).
+10. Backups: every app's database copied on a schedule.
+
+## Backlog: apps for the suite (user, 2026-11-30)
+**Build**
+- **Recipes**, pulled out of THING into its own app (household-shared). Later: meal planning, a grocery list built
+  from the week's recipes.
+- **House manual on `mackenzie.wiki`:** paint colours and where they're used, furnace filter size, appliance model
+  numbers and manuals, warranty end dates, where the water shut-off is. A gentle maintenance list (furnace filter,
+  smoke alarm batteries, eavestroughs) with no nagging.
+- **Kitchen screen:** a wall tablet / old iPad with a calm page from every app: tonight's recipe, today's family
+  calendar, what's playing in CRATE DIGGER, the weather.
+- **Kids' art archive:** photograph or scan drawings, sort by date, keep the best. Images stored in Immich, a small app
+  on top for the archive view.
+- **Chore chart** for when the 5-year-old's ready: stickers, not points, nothing pressuring.
+- **Budget, maybe our own** (user: "mybe i want to make my own"), instead of plugging in Actual Budget. Sensitive:
+  its own stricter Cloudflare Access rule, like the cameras.
+- **This day, across the suite:** on any date, photos from Immich, what was playing, the recipe made, the record
+  bought. A family timeline built only from real data the apps already hold.
+
+**Plug in**
+- **Immich** for photos (backup, browsing, uploads): "just immich support cuz its awesome".
+- **Cameras (NVR):** the most sensitive app in the suite. Own stricter Access rule.
+- **Paperless-ngx** for documents (receipts, tax papers, manuals); pairs with the house manual.
+
+**Also mentioned**
+- One hunt list for thrift trips (Library's DVD upgrades + the Discogs wantlist + books/games), a view across apps.
+- Books and board games as sections of Library rather than new apps.
+- Home Assistant if lights, sensors or the thermostat ever come into it.
