@@ -9,7 +9,7 @@ The first sketch of the look is the "LIFE SUITE hub sketch" design canvas (the f
 ## The feeling
 
 Library set the tone, and the suite follows it: **a quiet government archive in a house where something is slightly
-off.** Think a well-run records office after hours: black and white, typed labels, everything filed, one purple light
+off.** Think a well-run records office after hours: black and white, typed labels, everything filed, one orange light
 left on. Uneasy, never creepy. Dry, never mean. It should feel like the house has a very organised, slightly too
 self-aware filing clerk.
 
@@ -67,7 +67,7 @@ Dark by default. One accent. Colour is for meaning, not decoration.
 | `--ls-on-accent` | `#0E0E10` | Text on the accent. |
 
 Rules:
-- **One accent per screen, used sparingly.** If three things are purple, none of them is special.
+- **One accent per screen, used sparingly.** If three things are orange, none of them is special.
 - **No red, ever, for status.** Errors and warnings use plain words and the normal text colours; something that needs
   attention gets the accent, not an alarm colour.
 - **No text fainter than `--ls-text-3`** (it passes 4.5:1 on the ground). Don't invent a lighter grey for "subtle".
