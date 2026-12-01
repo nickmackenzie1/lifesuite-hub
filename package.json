@@ -1,9 +1,14 @@
 {
   "name": "lifesuite-hub",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "private": true,
   "description": "LIFE SUITE hub: family members, app access, the app switcher, shared keys and notifications for the house's self-hosted apps. No dependencies.",
   "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test",
     "bump": "node scripts/bump.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
   }
 }

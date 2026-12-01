@@ -1,0 +1,11 @@
+services:
+  hub:
+    build: .
+    image: house-hub
+    container_name: house-hub
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${HUB_PORT:-8686}:8686"
+    volumes:
+      - ./data:/data

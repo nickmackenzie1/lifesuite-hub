@@ -35,6 +35,13 @@ members and control which apps they can use.
   and the rule are in `docs/DESIGN.md`, Names.
 - **Cameras:** can the Synology handle recording, or should that be on other hardware / Synology's own camera software?
 
+## Progress
+- **2026-12-01, Hub 0.2:** backlog steps 1–4 are built and tested: the server (Node 22, `node:sqlite`, Docker,
+  deploy.sh following `stable`, CI that tests, promotes and publishes a release with notes), sign-in from Cloudflare
+  Access (signature, audience, issuer, expiry), the admin page (family, roles, rooms, keys), the front page of rooms,
+  and the room API (`docs/ROOMS.md`). Not yet: the Cloudflare app on the NAS (README, Setting it up), and no room
+  calls the Hub yet.
+
 ## Backlog: the hub
 1. Hub skeleton: Node 22 server, `node:sqlite`, Docker, behind the Cloudflare Tunnel (e.g. `mackenzie.house` or
    `hub.mackenzie.house`).
@@ -97,3 +104,12 @@ ones, get patch notes, announcements of new ones etc, plugins too that apply to 
   suite themes), switched on per app from the hub.
 - **Design:** the Library look: black and white, one vibrant purple, uneasy-not-creepy, dry collector humour.
   First sketch: the "LIFE SUITE hub sketch" design canvas (front room + one app page).
+
+## Backlog added while building (2026-12-01)
+- Self-host the three fonts (Jost, IBM Plex Mono, Inter) in `public/fonts/` so nothing is fetched from Google; until
+  then the CSS falls back to Futura / system fonts.
+- A tiny shared helper for rooms (verify the Cloudflare token, ask the Hub, cache answers for when it's away), so each
+  room doesn't rewrite `docs/ROOMS.md` by hand. Belongs in the shared core.
+- The room switcher as something a room can show (it can read `/api/app/directory` today).
+- Updates page (the "safer way" from the shelf ideas): read each room's GitHub releases, show patch notes, record
+  "room X should be on version Y" for its deploy script.
