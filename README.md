@@ -1,6 +1,6 @@
-# LIFE SUITE hub
+# Hub
 
-The hub for a family of self-hosted apps on the house Synology: who's in the family, which apps each person can open,
+The hub for the House, a family of self-hosted apps on the house Synology: who's in the family, which apps each person can open,
 an app switcher, shared keys and notifications. Each app keeps its own data; the hub is the plumbing between them.
 
 Everything comes in through Cloudflare Tunnel + Cloudflare Access.

@@ -1,7 +1,8 @@
-# LIFE SUITE hub
+# Hub (the House)
 
-The hub for the user's family of self-hosted apps (working name "Life Suite"): THING (tasks, life), CRATE DIGGER
-(music), Library (movies and records), and more to come. The hub is shared plumbing: who the family members are, which
+The hub for the user's family of self-hosted apps, together called **the House** (`mackenzie.house`; working name was
+"Life Suite"): Desk (was THING: tasks, life), Stereo (was CRATE DIGGER: music), Library (movies and records), and more
+to come. App names follow `docs/DESIGN.md`, Names. The hub is shared plumbing: who the family members are, which
 apps each person can open, the app switcher, shared keys and notifications. **It never stores or changes an app's own
 data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and the backlog.
 

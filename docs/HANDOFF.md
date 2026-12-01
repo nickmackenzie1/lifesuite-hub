@@ -30,7 +30,9 @@ members and control which apps they can use.
 - **Who owns the record list?** Library's vinyl section or the Discogs collection CRATE DIGGER syncs. One must be the
   source of truth; the other reads it.
 - **Kids' accounts:** when, and what they can open.
-- **Name:** "Life Suite" is a working name.
+- ~~Name~~: decided 2026-11-30. The suite is **the House**; every app is named after a room or thing in a house
+  (Hub, Library, Stereo, Desk, Kitchen, Manual, Corkboard, Fridge, Stickers, Ledger, Porch, Cabinet, Almanac). The list
+  and the rule are in `docs/DESIGN.md`, Names.
 - **Cameras:** can the Synology handle recording, or should that be on other hardware / Synology's own camera software?
 
 ## Backlog: the hub

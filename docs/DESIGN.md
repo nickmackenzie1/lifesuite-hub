@@ -1,4 +1,4 @@
-# LIFE SUITE design rules
+# Design rules for the House
 
 How every app in the suite looks, reads and behaves. Read this before you design or build a screen. If something here
 is wrong or missing, change it in a pull request and say why; the rules are meant to grow.
@@ -17,6 +17,33 @@ Three words to check a screen against: **filed, calm, dry.**
 - *Filed:* everything has a place, a label and a number. Nothing floats.
 - *Calm:* nothing shouts, flashes, counts down or nags (see Calm, below).
 - *Dry:* the words have a straight face. The humour is in the understatement.
+
+## Names
+
+**Every app is named after a room or a thing in a house.** One plain word that anyone in the family understands
+without explaining (user, 2026-11-30). The suite itself is **the House** (`mackenzie.house`); each app lives at
+`<name>.mackenzie.house`.
+
+| App | Name | What it is |
+|---|---|---|
+| The hub | **Hub** | Members, app access, updates, plugins. Stays "Hub". |
+| Movies and records | **Library** | The shelf. |
+| Music (was CRATE DIGGER) | **Stereo** | Radio, charts, the records' radio life. |
+| Tasks and life admin (was THING) | **Desk** | Lists, plans, the life admin. |
+| Recipes | **Kitchen** | Recipes, meal plans, the grocery list. |
+| House manual (`mackenzie.wiki`) | **Manual** | Paint colours, filter sizes, the water shut-off. |
+| Kitchen screen | **Corkboard** | What's pinned up today. |
+| Kids' art archive | **Fridge** | Where every drawing ends up. |
+| Chore chart | **Stickers** | Stickers, not points. |
+| Budget | **Ledger** | Plain and serious, no jokes. |
+| Cameras | **Porch** | The door and the driveway. |
+| Documents (Paperless-ngx) | **Cabinet** | The filing cabinet. |
+| This day, across the House | **Almanac** | A record of days. |
+| Photos (Immich) | **Photos** | Plugged in, so it keeps its own name. |
+
+- The plain name is what the switcher, the address and the hub show. An app may keep its old name as character inside
+  itself (CRATE DIGGER across Stereo's own header, THING inside Desk): plain label first, character underneath.
+- A new app: pick the room or object it would live in. If you have to explain the name, pick another.
 
 ## Colour
 
@@ -54,7 +81,8 @@ Three faces, three jobs (all on Google Fonts):
 | **IBM Plex Mono** | Labels, file numbers, versions, metadata | UPPERCASE, 12–13px, letter-spacing 0.08–0.12em. The "typed label on a folder". |
 | **Inter** | Everything you read | 14–17px, line-height 1.5–1.6. |
 
-- App names are written the way the app spells itself: THING and CRATE DIGGER in capitals, Library as a word.
+- App names are plain words with a capital: Hub, Library, Stereo, Desk. An old name kept as character inside an app
+  (CRATE DIGGER, THING) keeps its own spelling there.
 - Section headings are mono labels (`ON THE SHELF`, `PATCH NOTES`), not big headings. One big title per page.
 - Numbers that change (versions, counts, times) are in mono so they line up.
 
@@ -116,5 +144,5 @@ The voice is a dry archivist who likes you.
 ## Open questions
 
 - Does each app get its own accent, or is purple the only accent in the suite?
-- The suite's name and logo (Library's "gap" logo, a shelf of books with one missing and glowing, set the bar).
+- The House's logo (Library's "gap" logo, a shelf of books with one missing and glowing, set the bar).
 - File numbers: who gets which (the sketch used 001 for the house and 003 for CRATE DIGGER).
