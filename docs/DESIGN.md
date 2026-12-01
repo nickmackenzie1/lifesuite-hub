@@ -15,7 +15,7 @@ self-aware filing clerk.
 
 And Kubrick (user, 2026-11-30: "love the lines, stanley kubrick ya know"): **perfect symmetry, one-point perspective,
 hairlines everywhere, a Futura-style capital typeface with wide tracking, cold and exact spacing.** Things are centred
-on purpose. The Hub's front room opens on a corridor of hairlines converging on one small purple door.
+on purpose.
 
 Three words to check a screen against: **filed, calm, dry.**
 - *Filed:* everything has a place, a label and a number. Nothing floats.
@@ -62,8 +62,8 @@ Dark by default. One accent. Colour is for meaning, not decoration.
 | `--ls-text` | `#EDEAE3` | Main text. Warm paper white, not pure white. |
 | `--ls-text-2` | `#B8B4AC` | Body copy and descriptions. |
 | `--ls-text-3` | `#9A968E` | Labels, metadata, footers. The faintest text allowed. |
-| `--ls-accent` | `#9B6BFF` | The one purple light: primary buttons, "something new", the current thing. |
-| `--ls-accent-soft` | `#B794FF` | Links. |
+| `--ls-accent` | `#F28C38` | The one orange light: primary buttons, "something new", the current thing. Kubrick orange (*2001*, *A Clockwork Orange*); warm, not an alarm. |
+| `--ls-accent-soft` | `#F7A866` | Links. |
 | `--ls-on-accent` | `#0E0E10` | Text on the accent. |
 
 Rules:
@@ -72,8 +72,10 @@ Rules:
   attention gets the accent, not an alarm colour.
 - **No text fainter than `--ls-text-3`** (it passes 4.5:1 on the ground). Don't invent a lighter grey for "subtle".
 - No gradients, glows or drop shadows. Flat surfaces, hairlines.
-- **Light mode** (for the kitchen screen in daylight, printing): ground `#F2F0EA`, text `#141416`, the same purple
-  darkened to `#6B3FE0` so it still passes. Same rules.
+- **Light mode** (for the kitchen screen in daylight, printing): ground `#F2F0EA`, text `#141416`, the same orange
+  darkened to `#A8480A` so it still passes. Same rules.
+- **Why not red:** tried and rejected 2026-11-30. It reads as an alarm (every "update ready" would look like an
+  error) and, next to the Kubrick look, as horror. Orange does the same job calmly.
 
 ## Type
 
@@ -95,7 +97,7 @@ Three faces, three jobs (all on Google Fonts; Jost replaced Archivo Black on 202
 - **Filed:** a top bar with the app name, where you are as a breadcrumb in mono (`LIFE SUITE / APPS / CRATE DIGGER`),
   then one title, then sections, each with a mono label.
 - **Room numbers** are the suite's signature: a small accent mono label above a page title (`ROOM 03 · MUSIC`). Each
-  app has its own number; the hub keeps the list. The House itself is `FILE 001`. Use them on page titles, not everywhere.
+  app has its own number; the hub keeps the list. (A `FILE 001` label on the House itself was tried and dropped.) Use them on page titles, not everywhere.
 - Spacing on an 8px grid: 8, 16, 24, 32, 40, 64. Pages get 32–48px padding; cards 18–22px.
 - Content width up to about 1180px, centred. Every page works at phone width: rows wrap, side panels stack.
 - Square corners. Hairline borders. No rounded pills, no cards floating on shadows.
@@ -103,6 +105,8 @@ Three faces, three jobs (all on Google Fonts; Jost replaced Archivo Black on 202
   are divided by full-width rules, the page is framed by a heavier rule at top and bottom.
 - **Symmetry:** titles, room names and the main navigation are centred; three-part header and footer rows (left,
   centre, right).
+- **No decoration behind titles** (a perspective corridor of lines was tried and dropped 2026-11-30): lines divide and
+  frame things; they never sit behind text for effect.
 - **No redaction bars** or fake-classified gimmicks (tried 2026-11-30, didn't land). The archive feeling comes from
   labels, numbers and lines, not from pretending things are secret.
 
@@ -153,6 +157,6 @@ The voice is a dry archivist who likes you.
 
 ## Open questions
 
-- Does each app get its own accent, or is purple the only accent in the suite?
+- Does each app get its own accent inside itself (Library keeping its purple), or is orange the only accent?
 - The House's logo (Library's "gap" logo, a shelf of books with one missing and glowing, set the bar).
 - File numbers: who gets which (the sketch used 001 for the house and 003 for CRATE DIGGER).
