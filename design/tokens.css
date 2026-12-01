@@ -1,5 +1,5 @@
 /* LIFE SUITE design tokens. The rules that go with them: docs/DESIGN.md.
-   Fonts: Archivo Black, IBM Plex Mono (400, 500) and Inter (400, 500, 600) from Google Fonts. */
+   Fonts: Jost (700, 800), IBM Plex Mono (400, 500) and Inter (400, 500, 600) from Google Fonts. */
 :root {
   --ls-ground: #0E0E10;
   --ls-raised: #151518;
@@ -12,7 +12,8 @@
   --ls-accent-soft: #B794FF;
   --ls-on-accent: #0E0E10;
 
-  --ls-font-title: 'Archivo Black', 'Arial Black', sans-serif;
+  --ls-font-title: Jost, Futura, 'Century Gothic', sans-serif;
+  --ls-title-tracking: 0.16em;
   --ls-font-label: 'IBM Plex Mono', ui-monospace, monospace;
   --ls-font-body: Inter, system-ui, sans-serif;
 

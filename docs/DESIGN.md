@@ -13,6 +13,10 @@ off.** Think a well-run records office after hours: black and white, typed label
 left on. Uneasy, never creepy. Dry, never mean. It should feel like the house has a very organised, slightly too
 self-aware filing clerk.
 
+And Kubrick (user, 2026-11-30: "love the lines, stanley kubrick ya know"): **perfect symmetry, one-point perspective,
+hairlines everywhere, a Futura-style capital typeface with wide tracking, cold and exact spacing.** Things are centred
+on purpose. The Hub's front room opens on a corridor of hairlines converging on one small purple door.
+
 Three words to check a screen against: **filed, calm, dry.**
 - *Filed:* everything has a place, a label and a number. Nothing floats.
 - *Calm:* nothing shouts, flashes, counts down or nags (see Calm, below).
@@ -73,11 +77,11 @@ Rules:
 
 ## Type
 
-Three faces, three jobs (all on Google Fonts):
+Three faces, three jobs (all on Google Fonts; Jost replaced Archivo Black on 2026-11-30 for the Kubrick look):
 
 | Face | Job | Notes |
 |---|---|---|
-| **Archivo Black** | App names and page titles | Big, tight, confident. Never for body text. |
+| **Jost** (Futura-style) | App names and page titles | Capitals, 700–800, wide tracking (0.16–0.18em). Centred. Never for body text. |
 | **IBM Plex Mono** | Labels, file numbers, versions, metadata | UPPERCASE, 12–13px, letter-spacing 0.08–0.12em. The "typed label on a folder". |
 | **Inter** | Everything you read | 14–17px, line-height 1.5–1.6. |
 
@@ -90,11 +94,17 @@ Three faces, three jobs (all on Google Fonts):
 
 - **Filed:** a top bar with the app name, where you are as a breadcrumb in mono (`LIFE SUITE / APPS / CRATE DIGGER`),
   then one title, then sections, each with a mono label.
-- **File numbers** are the suite's signature: a small accent mono label above a page title (`FILE 003 · MUSIC`). Each
-  app has its own number; the hub keeps the list. Use them on page titles, not everywhere.
+- **Room numbers** are the suite's signature: a small accent mono label above a page title (`ROOM 03 · MUSIC`). Each
+  app has its own number; the hub keeps the list. The House itself is `FILE 001`. Use them on page titles, not everywhere.
 - Spacing on an 8px grid: 8, 16, 24, 32, 40, 64. Pages get 32–48px padding; cards 18–22px.
 - Content width up to about 1180px, centred. Every page works at phone width: rows wrap, side panels stack.
 - Square corners. Hairline borders. No rounded pills, no cards floating on shadows.
+- **Lines carry the layout:** registers of rooms are grids of hairlines (cells share borders, like a ledger), sections
+  are divided by full-width rules, the page is framed by a heavier rule at top and bottom.
+- **Symmetry:** titles, room names and the main navigation are centred; three-part header and footer rows (left,
+  centre, right).
+- **No redaction bars** or fake-classified gimmicks (tried 2026-11-30, didn't land). The archive feeling comes from
+  labels, numbers and lines, not from pretending things are secret.
 
 ## Components
 

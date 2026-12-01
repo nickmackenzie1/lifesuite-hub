@@ -87,9 +87,9 @@ ones, get patch notes, announcements of new ones etc, plugins too that apply to 
   (CRATE DIGGER does). The hub reads those: what's running (the app's manifest) vs the newest release.
 - **Updates, auto or by hand, per app.** Auto-update on/off and a quiet window ("overnight"). Only releases that passed
   CI. If a new version doesn't start, the old one keeps running.
-- **How the hub actually updates an app (decide):** (a) the hub gets the Docker socket and runs the updates itself
-  (simple, but the hub can then do anything to the NAS); (b) safer: the hub only writes "app X should be on version Y"
-  and each app's own deploy.sh, already polling every few minutes, reads it and does the update. Leaning (b).
+- **How the hub updates an app: decided 2026-11-30, the safer way.** The hub never gets the Docker socket. It only
+  records "app X should be on version Y" (and "install app Z"); each app's own deploy script, already checking every
+  few minutes, reads that and does the work. The hub can't touch the NAS beyond its own container.
 - **Installing new apps** from a catalogue (a list of the suite's repos): clone, write its .env from the hub's keys,
   start it, register it in the directory.
 - **Patch notes and announcements** on a notices board: release notes from every app, plus "new on the shelf".
