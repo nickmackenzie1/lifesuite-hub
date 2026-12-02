@@ -121,7 +121,7 @@ ones, get patch notes, announcements of new ones etc, plugins too that apply to 
   the password; the password still works. Desk stays LAN-only until the user changes Desk's "never expose the NAS" rule.
 - **Updates page** (Hub → Updates): each room's GitHub repo, its releases with their notes as written on GitHub, and
   per room "keep up to date on its own" or "stay on <version>". Rooms ask `GET /api/app/update` from their deploy.sh
-  (snippet in `docs/ROOMS.md`). **Not wired into the rooms' deploy.sh yet**: Hub first, then Desk, then Library
+  (snippet in `docs/ROOMS.md`). **Desk's deploy.sh asks (cadence 0.49.3).** Library next
   (Library deploys images with `update.sh`, so its version of this is "which image tag").
 - **Shared keys** (Hub → Shared keys): paste once, tick the rooms; rooms read `GET /api/app/keys`. Values never go back
   to a browser. Stored as plain text in `data/hub.db` on the NAS (same as the `.env` files they replace). **No room

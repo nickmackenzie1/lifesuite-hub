@@ -9,9 +9,13 @@ Hub → Family & keys → The rooms → add it as **Ours**. The Hub shows the ro
 `.env` on the NAS:
 
 ```
-HUB_URL=https://hub.mackenzie.house
+HUB_URL=http://192.168.1.10:8686   # the Hub's address on the NAS (its LAN IP and HUB_PORT)
 HUB_KEY=<the key>
 ```
+
+Use the NAS address, not `https://hub.mackenzie.house`: Cloudflare Access sits in front of that one and would stop a
+room's server from reaching the Hub (it has no person to sign in). Inside a Docker container `localhost` is the
+container itself, so give the NAS's IP.
 
 Lost it? "New key" makes another (the old one stops working).
 
@@ -36,7 +40,8 @@ All calls send `Authorization: Bearer $HUB_KEY`.
 ### Updates: the room's deploy.sh asks, then does it
 
 The Hub never touches Docker. Each room's `deploy.sh` asks which version to run and keeps its own health check and
-rollback. Releases are tagged `v<version>` by CI (Hub and Desk already do this). The piece to add near the top of
+rollback. Releases are tagged `v<version>` by CI (Hub and Desk already do this). Desk's `deploy.sh` does this already
+(copy from there). The piece to add near the top of
 `deploy.sh`, in place of the fixed `origin/stable`:
 
 ```sh
