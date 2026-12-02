@@ -39,8 +39,10 @@ members and control which apps they can use.
 - **2026-12-01, Hub 0.2:** backlog steps 1–4 are built and tested: the server (Node 22, `node:sqlite`, Docker,
   deploy.sh following `stable`, CI that tests, promotes and publishes a release with notes), sign-in from Cloudflare
   Access (signature, audience, issuer, expiry), the admin page (family, roles, rooms, keys), the front page of rooms,
-  and the room API (`docs/ROOMS.md`). Not yet: the Cloudflare app on the NAS (README, Setting it up), and no room
-  calls the Hub yet.
+  and the room API (`docs/ROOMS.md`). Not yet: the Cloudflare app on the NAS (README, Setting it up).
+- **2026-12-01, Library joins (keeper repo):** `server/src/house.ts` checks Cloudflare's signature itself, asks the Hub
+  who has a key (remembered 12 h; Cloudflare's sign-in alone if the Hub is away), takes names from the Hub (`/api/me`)
+  and says hello with its version. Off until its four `.env` lines are filled in. 14 checks in `house-test.ts`.
 
 ## Backlog: the hub
 1. Hub skeleton: Node 22 server, `node:sqlite`, Docker, behind the Cloudflare Tunnel (e.g. `mackenzie.house` or
