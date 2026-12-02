@@ -36,7 +36,7 @@ function layout({ title, me, body, nav }) {
 <body>
 <div class="page">
 <header class="bar"><span>MACKENZIE.HOUSE</span><span class="mid">HUB</span><span class="end">${who}</span></header>
-${me ? `<nav class="tabs" aria-label="Hub">${tab('/', 'ROOMS')}${me.role === 'admin' ? tab('/admin', 'FAMILY &amp; KEYS') : ''}</nav>` : ''}
+${me ? `<nav class="tabs" aria-label="Hub">${tab('/', 'ROOMS')}${me.role === 'admin' ? tab('/admin', 'FAMILY &amp; KEYS') + tab('/admin/updates', 'UPDATES') + tab('/admin/keys', 'SHARED KEYS') : ''}</nav>` : ''}
 <main>${body}</main>
 <footer class="bar foot"><span>HUB ${esc(version())}</span><span class="mid">NOTHING HERE LEAVES THE HOUSE</span><span class="end"></span></footer>
 </div>
@@ -140,6 +140,94 @@ ${keyForms || '<p class="empty">Nobody but admins yet.</p>'}
   });
 }
 
+const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
+const bare = v => String(v || '').replace(/^v/i, '');
+
+function updates({ me, apps, note, error }) {
+  const built = apps.filter(a => a.kind === 'built');
+  const rooms = built.map(a => {
+    const rel = a.releases;
+    const newest = rel[0];
+    const running = a.version ? rel.find(r => bare(r.tag) === bare(a.version)) : null;
+    const behind = newest && a.version && bare(newest.tag) !== bare(a.version);
+    const where = a.auto ? 'Keeps up to date on its own (follows stable).'
+      : a.plan.follow === 'tag' ? `Stays on ${esc(a.plan.tag)}.` : 'Stays where it is.';
+    const facts = [
+      `RUNNING ${esc(a.version || '—')}`,
+      newest ? `NEWEST ${esc(newest.tag)}` : '',
+      a.repo ? `CHECKED ${ago(a.checked)}` : '',
+    ].filter(Boolean).join(' · ');
+    const options = rel.map(r => `<option value="${esc(r.tag)}"${(a.plan.tag || '') === r.tag ? ' selected' : ''}>${esc(r.tag)}${r.published ? ' · ' + day(r.published) : ''}</option>`).join('');
+    const list = rel.slice(0, 6).map(r => `<article class="release">
+<h3><span class="mono">${esc(r.tag)}</span>${r.name && r.name !== r.tag ? ` ${esc(r.name)}` : ''}<span class="mono dim"> ${day(r.published)}${running === r ? ' · RUNNING' : ''}</span></h3>
+${r.notes ? `<pre class="notes">${esc(r.notes)}</pre>` : '<p class="dim">No notes with this release.</p>'}
+${r.url ? `<a class="mono" href="${esc(r.url)}" rel="noreferrer">ON GITHUB</a>` : ''}
+</article>`).join('');
+    return `<section class="block" aria-labelledby="u-${esc(a.id)}">
+<h2 id="u-${esc(a.id)}" class="label">${esc([roomNo(a.room), a.name.toUpperCase()].filter(Boolean).join(' · '))}</h2>
+<p class="mono dim">${facts}</p>
+<p>${where}${behind ? ` A newer version, ${esc(newest.tag)}, is ready.` : ''}</p>
+${a.check_error ? `<div class="notice" role="status">${esc(a.check_error)}</div>` : ''}
+<form method="post" action="/admin/updates/repo" class="row">
+<input type="hidden" name="id" value="${esc(a.id)}">
+<label>GitHub repo (owner/name)<input name="repo" value="${esc(a.repo || '')}" placeholder="nickmackenzie1/${esc(a.id)}" maxlength="140" autocomplete="off"></label>
+<button type="submit" class="quiet">Save repo</button>
+</form>
+${a.repo ? `<form method="post" action="/admin/updates/plan" class="row">
+<input type="hidden" name="id" value="${esc(a.id)}">
+<fieldset class="plan"><legend class="sr">Updates for ${esc(a.name)}</legend>
+<label class="check"><input type="radio" name="mode" value="auto"${a.auto ? ' checked' : ''}> Keep up to date on its own</label>
+<label class="check"><input type="radio" name="mode" value="hold"${a.auto ? '' : ' checked'}> Stay on</label>
+<label class="sr" for="pin-${esc(a.id)}">Version for ${esc(a.name)}</label>
+<select id="pin-${esc(a.id)}" name="pinned"><option value="">the version it runs now</option>${options}</select>
+</fieldset>
+<button type="submit" class="quiet">Save</button>
+</form>` : ''}
+${list || (a.repo && a.checked ? '<p class="dim">No releases on GitHub yet.</p>' : '')}
+</section>`;
+  }).join('');
+  const plugged = apps.filter(a => a.kind === 'plugged');
+  return layout({
+    title: 'Updates', me, nav: '/admin/updates',
+    body: `${hero('Updates', 'What each room runs, what’s newer, and the notes that came with it. Each room updates itself; the Hub only says which version.')}
+${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
+${built.length ? `<form method="post" action="/admin/updates/check" class="center"><button type="submit" class="quiet">Check GitHub now</button></form>${rooms}` : '<p class="empty">No rooms of ours yet. Add them under Family &amp; keys.</p>'}
+${plugged.length ? `<p class="dim center">Plugged-in apps (${plugged.map(a => esc(a.name)).join(', ')}) update on their own.</p>` : ''}`,
+  });
+}
+
+function sharedKeys({ me, keys, apps, note, error }) {
+  const built = apps.filter(a => a.kind === 'built');
+  const names = new Map(apps.map(a => [a.id, a.name]));
+  const rows = keys.map(k => `<tr>
+<td class="mono">${esc(k.name)}</td><td>${esc(k.note || '')}</td>
+<td>${k.apps.length ? k.apps.map(id => esc(names.get(id) || id)).join(', ') : '<span class="dim">No rooms yet</span>'}</td>
+<td class="mono">${ago(k.updated)}</td>
+<td class="actions"><form method="post" action="/admin/keys/remove" class="inline"><input type="hidden" name="name" value="${esc(k.name)}"><button type="submit" class="quiet">Remove</button></form></td>
+</tr>`).join('');
+  const boxes = built.length ? built.map(a => `<label class="check"><input type="checkbox" name="app" value="${esc(a.id)}"> ${esc(a.name)}</label>`).join('') : '<span class="dim">No rooms of ours yet.</span>';
+  return layout({
+    title: 'Shared keys', me, nav: '/admin/keys',
+    body: `${hero('Shared keys', 'API keys pasted once. Each room fetches only the ones ticked for it, with its room key. Values are never shown again, here or in any browser.')}
+${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
+<section class="block" aria-labelledby="sk-h">
+<h2 id="sk-h" class="label">THE KEYS</h2>
+${keys.length ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Note</th><th>Rooms</th><th>Changed</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="empty">No shared keys yet.</p>'}
+</section>
+<section class="block" aria-labelledby="sk-add">
+<h2 id="sk-add" class="label">ADD OR CHANGE A KEY</h2>
+<form method="post" action="/admin/keys/save" class="row">
+<label>Name<input name="name" required maxlength="64" pattern="[A-Za-z][A-Za-z0-9_]+" placeholder="DISCOGS_TOKEN" autocomplete="off"></label>
+<label>Value<input name="value" type="password" maxlength="4000" autocomplete="new-password"></label>
+<label>Note<input name="note" maxlength="140" placeholder="Where it came from" autocomplete="off"></label>
+<fieldset class="plan"><legend>Rooms that can read it</legend>${boxes}</fieldset>
+<button type="submit">Save the key</button>
+</form>
+<p class="dim">Same name again replaces it. Leave the value empty to change only the note and the rooms.</p>
+</section>`,
+  });
+}
+
 const plain = (title, me, line) => layout({ title, me, body: hero(title, line) });
 const signedOut = () => plain('The front door', null, 'This page opens through the House’s Cloudflare sign-in. Go to the Hub’s address and sign in there.');
 const notFamily = email => plain('Not on the list yet', null, `You’re signed in as ${esc(email)}, but that address isn’t in the family list. Ask whoever runs the House to add you.`);
@@ -147,4 +235,4 @@ const notAdmin = me => plain('Admins only', me, 'This room is for whoever runs t
 const notFound = me => plain('Nothing here', me, 'This door doesn’t lead anywhere. <a href="/">Back to the rooms</a>.');
 const oops = me => plain('Something went wrong', me, 'The Hub tripped over something. Nothing was lost. Try again in a moment.');
 
-module.exports = { home, admin, signedOut, notFamily, notAdmin, notFound, oops, esc, version };
+module.exports = { home, admin, updates, sharedKeys, signedOut, notFamily, notAdmin, notFound, oops, esc, version };

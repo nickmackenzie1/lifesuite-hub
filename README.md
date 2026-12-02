@@ -29,7 +29,7 @@ request.
    cd /volume1/docker
    git clone https://github.com/nickmackenzie1/lifesuite-hub.git hub
    cd hub
-   cp .env.example .env   # fill in CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, ADMIN_EMAIL
+   cp .env.example .env   # fill in CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, ADMIN_EMAIL (and GITHUB_TOKEN for private repos)
    sh deploy.sh --force
    ```
 4. **Keep it up to date:** Synology Task Scheduler → a task as root every 5 minutes running

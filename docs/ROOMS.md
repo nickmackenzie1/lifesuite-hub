@@ -30,6 +30,34 @@ All calls send `Authorization: Bearer $HUB_KEY`.
 | `GET /api/app/member?email=…` | `{ member: { email, name, role } \| null, allowed: true\|false }`: is this person family, and do they have a key to this room? |
 | `GET /api/app/directory?email=…` | `{ rooms: [{ id, name, url, kind, about, room }] }`: the rooms this person can open, for a room switcher. |
 | `POST /api/app/hello` with `{ "version": "0.2.5" }` | Tells the Hub the room is up and which version it runs. Call it at start-up and every few minutes. |
+| `GET /api/app/update` | `{ follow: "stable" }`, `{ follow: "tag", tag: "v0.49.2" }` or `{ follow: "stay" }`: which version the room's deploy script should run (Hub → Updates). |
+| `GET /api/app/keys` | `{ keys: { DISCOGS_TOKEN: "…" } }`: the shared keys ticked for this room (Hub → Shared keys). Server side only; never pass them to a browser. |
+
+### Updates: the room's deploy.sh asks, then does it
+
+The Hub never touches Docker. Each room's `deploy.sh` asks which version to run and keeps its own health check and
+rollback. Releases are tagged `v<version>` by CI (Hub and Desk already do this). The piece to add near the top of
+`deploy.sh`, in place of the fixed `origin/stable`:
+
+```sh
+# the House: ask the Hub which version to run; if the Hub is away, do what it said last time (or follow stable)
+PLAN=$(wget -qO- --header="Authorization: Bearer $HUB_KEY" "$HUB_URL/api/app/update" 2>/dev/null) && echo "$PLAN" > data/hub-plan.json \
+  || PLAN=$(cat data/hub-plan.json 2>/dev/null || echo '{"follow":"stable"}')
+case "$PLAN" in
+  *'"follow":"stay"'*) exit 0 ;;
+  *'"follow":"tag"'*) TAG=$(echo "$PLAN" | sed 's/.*"tag":"\([^"]*\)".*/\1/'); git fetch -q origin "refs/tags/$TAG:refs/tags/$TAG"; TARGET="refs/tags/$TAG" ;;
+  *) git fetch -q origin stable; TARGET=origin/stable ;;
+esac
+NEW=$(git rev-parse "$TARGET^{commit}")
+```
+
+`HUB_URL` and `HUB_KEY` come from the room's `.env`. A pinned version is only ever one of the room's own releases.
+
+### Shared keys
+
+Read them at start-up (and now and then), and fall back to the room's own `.env` value when the Hub is away or has
+none, so a room never stops because the Hub restarted: `process.env.DISCOGS_TOKEN || hubKeys.DISCOGS_TOKEN`, whichever
+order the room prefers. Keep them in memory; don't write them to disk.
 
 ## 4. Keep working when the Hub is down (house rule)
 

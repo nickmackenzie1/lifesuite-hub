@@ -19,5 +19,6 @@ const server = http.createServer((req, res) => { handle(req, res); });
 server.headersTimeout = 20e3;
 server.requestTimeout = 30e3;
 server.listen(C.PORT, () => console.log(`The Hub is listening on port ${C.PORT}.`));
+require('./server/updates').start();
 
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));

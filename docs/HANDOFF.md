@@ -115,3 +115,17 @@ ones, get patch notes, announcements of new ones etc, plugins too that apply to 
 - The room switcher as something a room can show (it can read `/api/app/directory` today).
 - Updates page (the "safer way" from the shelf ideas): read each room's GitHub releases, show patch notes, record
   "room X should be on version Y" for its deploy script.
+
+## Progress, 2026-12-02
+- **Desk joined the House** (cadence `server/lib/house.js`, 0.49.2): Cloudflare's token plus a key from the Hub skips
+  the password; the password still works. Desk stays LAN-only until the user changes Desk's "never expose the NAS" rule.
+- **Updates page** (Hub → Updates): each room's GitHub repo, its releases with their notes as written on GitHub, and
+  per room "keep up to date on its own" or "stay on <version>". Rooms ask `GET /api/app/update` from their deploy.sh
+  (snippet in `docs/ROOMS.md`). **Not wired into the rooms' deploy.sh yet**: Hub first, then Desk, then Library
+  (Library deploys images with `update.sh`, so its version of this is "which image tag").
+- **Shared keys** (Hub → Shared keys): paste once, tick the rooms; rooms read `GET /api/app/keys`. Values never go back
+  to a browser. Stored as plain text in `data/hub.db` on the NAS (same as the `.env` files they replace). **No room
+  reads them yet**: Desk's API keys (Discogs, ListenBrainz, TMDB…) are the first candidates.
+- Design for other chats: Desk and Library now have a `CLAUDE.md` line pointing at `docs/DESIGN.md` here. Desk gets the
+  House look as a theme, never by rewriting its base styles (it has many themes). Stereo's repo still needs that line.
+

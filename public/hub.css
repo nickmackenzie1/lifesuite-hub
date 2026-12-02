@@ -77,3 +77,14 @@ label.check { display: inline-flex; gap: 8px; align-items: center; min-height: 4
   .bar { grid-template-columns: 1fr; text-align: center; }
   .bar .end { text-align: center; }
 }
+
+/* updates and shared keys */
+fieldset.plan { flex: 1 1 320px; }
+.release { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.release h3 { margin: 0; font: 600 15px var(--body); display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.notes { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 var(--mono); color: var(--text-2); max-height: 22em; overflow: auto; }
+input[type=radio] { min-height: 0; width: 20px; height: 20px; accent-color: var(--accent); }
+form.row label.check { flex: 0 0 auto; flex-direction: row; gap: 8px; align-items: center; color: var(--text); font-size: 14px; }
+fieldset.plan legend { float: none; font: 500 12px var(--mono); letter-spacing: 0.12em; color: var(--text-3); text-transform: uppercase; margin-right: 12px; }
+.block p { margin: 0; }
+form.center { margin-bottom: 8px; }

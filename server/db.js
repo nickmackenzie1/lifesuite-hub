@@ -1,5 +1,6 @@
 'use strict';
-/* The hub's own small database: family members, the apps (rooms) on the shelf, and who can open which.
+/* The hub's own small database: family members, the apps (rooms) on the shelf, who can open which, each room's
+   releases and update plan, and the shared keys (API keys pasted once, handed to the rooms allowed them).
    It never holds an app's own data. */
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +40,33 @@ CREATE TABLE IF NOT EXISTS access (
   app   TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
   PRIMARY KEY (email, app)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS releases (
+  app       TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  tag       TEXT NOT NULL,
+  name      TEXT NOT NULL DEFAULT '',
+  notes     TEXT NOT NULL DEFAULT '',
+  url       TEXT NOT NULL DEFAULT '',
+  published INTEGER,
+  PRIMARY KEY (app, tag)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS keys (
+  name    TEXT PRIMARY KEY,
+  value   TEXT NOT NULL,
+  note    TEXT NOT NULL DEFAULT '',
+  updated INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS key_access (
+  name TEXT NOT NULL REFERENCES keys(name) ON DELETE CASCADE,
+  app  TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  PRIMARY KEY (name, app)
+) WITHOUT ROWID;
 `);
+// columns added after the first release
+{
+  const have = new Set(db.prepare('PRAGMA table_info(apps)').all().map(c => c.name));
+  const add = { repo: 'TEXT', auto: 'INTEGER NOT NULL DEFAULT 1', pinned: 'TEXT', checked: 'INTEGER', check_error: 'TEXT' };
+  for (const [c, t] of Object.entries(add)) if (!have.has(c)) db.exec(`ALTER TABLE apps ADD COLUMN ${c} ${t}`);
+}
 
 const now = () => Date.now();
 const hash = t => crypto.createHash('sha256').update(String(t)).digest('hex');
@@ -89,7 +116,7 @@ function ensureAdmin(email) {
 }
 
 /* apps */
-const APP_COLS = 'id, name, url, kind, about, room, version, last_seen, added';
+const APP_COLS = 'id, name, url, kind, about, room, version, last_seen, added, repo, auto, pinned, checked, check_error';
 const app = id => db.prepare(`SELECT ${APP_COLS} FROM apps WHERE id = ?`).get(String(id || '')) || null;
 const apps = () => db.prepare(`SELECT ${APP_COLS} FROM apps ORDER BY room IS NULL, room, name`).all();
 
@@ -129,6 +156,77 @@ function appByToken(token) {
 }
 const hello = (id, version) => db.prepare('UPDATE apps SET version = ?, last_seen = ? WHERE id = ?').run(version || null, now(), id);
 
+/* updates: the Hub only records what each room should run; the room's own deploy script asks and does it */
+const vtag = v => (v ? (/^v/i.test(v) ? v : 'v' + v) : null);
+function setRepo(id, repo) {
+  const a = app(id);
+  if (!a) throw new HubError('There’s no room by that name.');
+  repo = String(repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  if (repo && !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) throw new HubError('The repo is owner/name, like nickmackenzie1/keeper.');
+  db.prepare('UPDATE apps SET repo = ?, checked = NULL, check_error = NULL WHERE id = ?').run(repo || null, a.id);
+  if (!repo) db.prepare('DELETE FROM releases WHERE app = ?').run(a.id);
+}
+function setPlan(id, auto, pinned) {
+  const a = app(id);
+  if (!a) throw new HubError('There’s no room by that name.');
+  pinned = pinned ? String(pinned) : null;
+  if (!auto && pinned && !db.prepare('SELECT 1 FROM releases WHERE app = ? AND tag = ?').get(a.id, pinned)) {
+    throw new HubError('That version isn’t one of the room’s releases.');
+  }
+  db.prepare('UPDATE apps SET auto = ?, pinned = ? WHERE id = ?').run(auto ? 1 : 0, auto ? null : pinned, a.id);
+}
+// what the room's deploy script should do: follow stable, go to (or stay on) one tag, or leave things as they are
+function plan(a) {
+  if (a.auto) return { follow: 'stable' };
+  const tag = a.pinned || vtag(a.version);
+  return tag ? { follow: 'tag', tag } : { follow: 'stay' };
+}
+function saveReleases(id, list, error) {
+  db.exec('BEGIN');
+  try {
+    if (list) {
+      db.prepare('DELETE FROM releases WHERE app = ?').run(id);
+      const ins = db.prepare('INSERT OR REPLACE INTO releases (app, tag, name, notes, url, published) VALUES (?, ?, ?, ?, ?, ?)');
+      for (const r of list) ins.run(id, r.tag, r.name, r.notes, r.url, r.published);
+    }
+    db.prepare('UPDATE apps SET checked = ?, check_error = ? WHERE id = ?').run(now(), error || null, id);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+const releases = id => db.prepare('SELECT tag, name, notes, url, published FROM releases WHERE app = ? ORDER BY published DESC, tag DESC').all(id);
+
+/* shared keys: values go to rooms (server to server) and never back to a browser */
+const KEYNAME = /^[A-Z][A-Z0-9_]{1,63}$/;
+function saveKey({ name, value, note, apps: appIds }) {
+  name = String(name || '').trim().toUpperCase();
+  if (!KEYNAME.test(name)) throw new HubError('Key names are capitals, numbers and underscores, like DISCOGS_TOKEN.');
+  value = String(value ?? '').trim();
+  const had = db.prepare('SELECT 1 FROM keys WHERE name = ?').get(name);
+  if (!value && !had) throw new HubError('Paste the key’s value.');
+  if (value.length > 4000) throw new HubError('That value is longer than the Hub keeps.');
+  const known = new Set(apps().map(a => a.id));
+  const want = [...new Set(appIds || [])].filter(id => known.has(id));
+  db.exec('BEGIN');
+  try {
+    if (had) {
+      if (value) db.prepare('UPDATE keys SET value = ?, note = ?, updated = ? WHERE name = ?').run(value, clip(note, 140), now(), name);
+      else db.prepare('UPDATE keys SET note = ? WHERE name = ?').run(clip(note, 140), name);
+    } else db.prepare('INSERT INTO keys (name, value, note, updated) VALUES (?, ?, ?, ?)').run(name, value, clip(note, 140), now());
+    db.prepare('DELETE FROM key_access WHERE name = ?').run(name);
+    const ins = db.prepare('INSERT INTO key_access (name, app) VALUES (?, ?)');
+    for (const id of want) ins.run(name, id);
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+// names, notes and who may read them; never the values
+const keys = () => db.prepare('SELECT name, note, updated FROM keys ORDER BY name').all().map(k => ({
+  ...k, apps: db.prepare('SELECT app FROM key_access WHERE name = ? ORDER BY app').all(k.name).map(r => r.app),
+}));
+const removeKey = name => db.prepare('DELETE FROM keys WHERE name = ?').run(String(name || ''));
+const keysFor = appId => Object.fromEntries(db.prepare(
+  'SELECT k.name, k.value FROM keys k JOIN key_access x ON x.name = k.name WHERE x.app = ? ORDER BY k.name').all(appId).map(r => [r.name, r.value]));
+const keyValue = name => (db.prepare('SELECT value FROM keys WHERE name = ?').get(name) || {}).value || '';
+
 /* access */
 const canOpen = (m, appId) => !!m && (m.role === 'admin'
   || !!db.prepare('SELECT 1 FROM access WHERE email = ? AND app = ?').get(m.email, appId));
@@ -154,4 +252,6 @@ module.exports = {
   HubError, member, members, addMember, setRole, removeMember, ensureAdmin,
   app, apps, addApp, newAppToken, removeApp, appByToken, hello,
   canOpen, appsFor, accessList, setAccess,
+  setRepo, setPlan, plan, saveReleases, releases, vtag,
+  saveKey, keys, removeKey, keysFor, keyValue,
 };

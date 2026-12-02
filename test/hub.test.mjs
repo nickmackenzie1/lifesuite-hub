@@ -19,6 +19,24 @@ const jwk = { ...real.publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS25
 const certs = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ keys: [jwk] })); });
 await new Promise(r => certs.listen(0, '127.0.0.1', r));
 
+// fake GitHub: releases for one repo, a 404 for anything else; remembers the token it was sent
+let ghAuth = null;
+const gh = http.createServer((req, res) => {
+  ghAuth = req.headers.authorization || null;
+  if (req.url.startsWith('/repos/nickmackenzie1/cadence/releases')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify([
+      { tag_name: 'v0.50.0', name: 'Cadence 0.50.0', body: 'Desk joins the House.\n<script>alert(1)</script>', html_url: 'https://github.com/nickmackenzie1/cadence/releases/tag/v0.50.0', published_at: '2026-12-02T05:00:00Z' },
+      { tag_name: 'v0.49.2', name: 'Cadence 0.49.2', body: 'Shatter the holo pane.', html_url: 'https://github.com/x', published_at: '2026-12-01T05:00:00Z' },
+      { tag_name: 'v0.51.0', draft: true, body: 'not out yet' },
+    ]));
+  }
+  res.writeHead(404); res.end('{}');
+});
+await new Promise(r => gh.listen(0, '127.0.0.1', r));
+delete process.env.GITHUB_TOKEN;
+process.env.GITHUB_API = `http://127.0.0.1:${gh.address().port}`;
+
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-test-'));
 process.env.CF_ACCESS_TEAM_DOMAIN = TEAM;
 process.env.CF_ACCESS_AUD = AUD;
@@ -48,7 +66,7 @@ const post = (p, form, headers = {}) => fetch(base + p, {
   headers: { origin: base, 'content-type': 'application/x-www-form-urlencoded', ...headers },
 });
 
-test.after(() => { hub.close(); certs.close(); });
+test.after(() => { hub.close(); certs.close(); gh.close(); });
 
 test('no token, or a bad one, is turned away', async () => {
   assert.equal((await get('/')).status, 403);
@@ -168,4 +186,73 @@ test('health check and stylesheet need no sign-in', async () => {
   assert.equal(await (await get('/healthz')).text(), 'ok');
   assert.equal((await get('/hub.css')).status, 200);
   assert.equal(host.length > 0, true);
+});
+
+async function newRoom(id, name) {
+  const r = await post('/admin/apps/add', { id, name, url: `https://${id}.mackenzie.house`, kind: 'built' }, as('dad@example.com'));
+  return { authorization: `Bearer ${(await r.text()).match(/data-key="([^"]+)"/)[1]}` };
+}
+
+test('updates: the Hub reads a room’s releases and tells its deploy script which version to run', async () => {
+  const admin = as('dad@example.com');
+  const desk = await newRoom('desk', 'Desk');
+  await fetch(`${base}/api/app/hello`, { method: 'POST', headers: { ...desk, 'content-type': 'application/json' }, body: '{"version":"0.49.2"}' });
+  assert.deepEqual(await (await get('/api/app/update', desk)).json(), { follow: 'stable' }, 'keeps up to date by default');
+
+  let r = await post('/admin/updates/repo', { id: 'desk', repo: 'https://github.com/nickmackenzie1/cadence.git' }, admin);
+  assert.equal(r.status, 303);
+  assert.equal(db.app('desk').repo, 'nickmackenzie1/cadence');
+  assert.deepEqual(db.releases('desk').map(x => x.tag), ['v0.50.0', 'v0.49.2'], 'drafts are left out');
+
+  const page = await (await get('/admin/updates', admin)).text();
+  assert.match(page, /Desk joins the House/);
+  assert.match(page, /RUNNING 0\.49\.2/);
+  assert.match(page, /v0\.50\.0, is ready/);
+  assert.ok(!page.includes('<script>alert(1)</script>'), 'release notes are escaped');
+
+  r = await post('/admin/updates/plan', { id: 'desk', mode: 'hold', pinned: '' }, admin);
+  assert.equal(r.status, 303);
+  assert.deepEqual(await (await get('/api/app/update', desk)).json(), { follow: 'tag', tag: 'v0.49.2' }, 'holds where it is');
+  await post('/admin/updates/plan', { id: 'desk', mode: 'hold', pinned: 'v0.50.0' }, admin);
+  assert.deepEqual(await (await get('/api/app/update', desk)).json(), { follow: 'tag', tag: 'v0.50.0' });
+  r = await post('/admin/updates/plan', { id: 'desk', mode: 'hold', pinned: 'v9.9.9' }, admin);
+  assert.equal(r.status, 400, 'only real releases');
+  await post('/admin/updates/plan', { id: 'desk', mode: 'auto' }, admin);
+  assert.deepEqual(await (await get('/api/app/update', desk)).json(), { follow: 'stable' });
+
+  r = await post('/admin/updates/repo', { id: 'desk', repo: 'nickmackenzie1/nope' }, admin);
+  assert.match(db.app('desk').check_error, /doesn’t know that repo/);
+  assert.equal(db.releases('desk').length, 2, 'a failed check keeps what it had');
+  assert.equal((await post('/admin/updates/repo', { id: 'desk', repo: 'not a repo' }, admin)).status, 400);
+  assert.equal((await get('/admin/updates', as('mom@example.com'))).status, 403, 'admins only');
+});
+
+test('shared keys: pasted once, handed only to the rooms ticked, never shown to a browser', async () => {
+  const admin = as('dad@example.com');
+  const library = await newRoom('library', 'Library');
+  const kitchen = await newRoom('kitchen', 'Kitchen');
+  let r = await post('/admin/keys/save', [['name', 'discogs_token'], ['value', 'sekrit-value-123'], ['note', 'From discogs.com'], ['app', 'library']], admin);
+  assert.equal(r.status, 303);
+  assert.deepEqual(await (await get('/api/app/keys', library)).json(), { keys: { DISCOGS_TOKEN: 'sekrit-value-123' } });
+  assert.deepEqual(await (await get('/api/app/keys', kitchen)).json(), { keys: {} });
+  assert.equal((await get('/api/app/keys')).status, 401);
+
+  for (const p of ['/admin/keys', '/admin', '/admin/updates', '/', '/api/me']) {
+    assert.ok(!(await (await get(p, admin)).text()).includes('sekrit-value-123'), `${p} never shows a value`);
+  }
+  assert.match(await (await get('/admin/keys', admin)).text(), /DISCOGS_TOKEN/);
+
+  // an empty value changes only who can read it
+  await post('/admin/keys/save', [['name', 'DISCOGS_TOKEN'], ['value', ''], ['app', 'library'], ['app', 'kitchen']], admin);
+  assert.deepEqual(await (await get('/api/app/keys', kitchen)).json(), { keys: { DISCOGS_TOKEN: 'sekrit-value-123' } });
+  assert.equal((await post('/admin/keys/save', { name: 'NEW_ONE', value: '' }, admin)).status, 400);
+  assert.equal((await post('/admin/keys/save', { name: '1 bad', value: 'x' }, admin)).status, 400);
+
+  // the Hub's own GitHub token can be a shared key
+  await post('/admin/keys/save', { name: 'GITHUB_TOKEN', value: 'gh-token-xyz' }, admin);
+  await post('/admin/updates/check', {}, admin);
+  assert.equal(ghAuth, 'Bearer gh-token-xyz');
+
+  await post('/admin/keys/remove', { name: 'DISCOGS_TOKEN' }, admin);
+  assert.deepEqual(await (await get('/api/app/keys', library)).json(), { keys: {} });
 });

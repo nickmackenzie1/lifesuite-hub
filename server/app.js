@@ -7,6 +7,7 @@ const C = require('./config');
 const db = require('./db');
 const { who } = require('./access');
 const P = require('./pages');
+const updates = require('./updates');
 
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -51,6 +52,8 @@ const pub = a => ({ id: a.id, name: a.name, url: a.url, kind: a.kind, about: a.a
 const NOTES = {
   member: 'Added to the family.', removed: 'Taken off the list.', role: 'Role saved.',
   keys: 'Keys saved.', app: 'Room added.', appgone: 'Room removed.',
+  repo: 'Repo saved.', plan: 'Saved. The room picks this up the next time its deploy script runs.', checked: 'Checked GitHub.',
+  shared: 'Key saved.', sharedgone: 'Key removed.',
 };
 
 function adminPage(res, me, extra = {}, status = 200) {
@@ -60,9 +63,14 @@ const keyNote = (a, token) => ({
   html: `The key for ${P.esc(a.name)} is below. It’s shown once: put it in that room’s <code>.env</code> as <code>HUB_KEY</code>, with <code>HUB_URL</code> set to this Hub’s address.<br><br><code data-key="${P.esc(token)}">${P.esc(token)}</code>`,
 });
 
+const updatesPage = (me, extra) => P.updates({ me, apps: db.apps().map(a => ({ ...a, releases: db.releases(a.id), plan: db.plan(a) })), ...extra });
+
 async function admin(req, res, url, me) {
   const p = url.pathname;
-  if (req.method === 'GET' && p === '/admin') return adminPage(res, me, { note: NOTES[url.searchParams.get('done')] ? { text: NOTES[url.searchParams.get('done')] } : null });
+  const done = NOTES[url.searchParams.get('done')] ? { text: NOTES[url.searchParams.get('done')] } : null;
+  if (req.method === 'GET' && p === '/admin') return adminPage(res, me, { note: done });
+  if (req.method === 'GET' && p === '/admin/updates') return send(res, 200, updatesPage(me, { note: done }));
+  if (req.method === 'GET' && p === '/admin/keys') return send(res, 200, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), note: done }));
   if (req.method !== 'POST') return send(res, 404, P.notFound(me));
   if (!sameOrigin(req)) return send(res, 403, P.notAdmin(me));
   const f = await formBody(req);
@@ -78,9 +86,21 @@ async function admin(req, res, url, me) {
       }
       case '/admin/apps/key': { const { app, token } = db.newAppToken(f.get('id')); return adminPage(res, me, { note: keyNote(app, token) }); }
       case '/admin/apps/remove': db.removeApp(f.get('id')); return redirect(res, '/admin?done=appgone');
+      case '/admin/updates/repo': {
+        db.setRepo(f.get('id'), f.get('repo'));
+        const a = db.app(f.get('id'));
+        if (a.repo) await updates.check(a);
+        return redirect(res, '/admin/updates?done=repo');
+      }
+      case '/admin/updates/plan': db.setPlan(f.get('id'), f.get('mode') === 'auto', f.get('pinned')); return redirect(res, '/admin/updates?done=plan');
+      case '/admin/updates/check': await updates.checkAll(); return redirect(res, '/admin/updates?done=checked');
+      case '/admin/keys/save': db.saveKey({ name: f.get('name'), value: f.get('value'), note: f.get('note'), apps: f.getAll('app') }); return redirect(res, '/admin/keys?done=shared');
+      case '/admin/keys/remove': db.removeKey(f.get('name')); return redirect(res, '/admin/keys?done=sharedgone');
       default: return send(res, 404, P.notFound(me));
     }
   } catch (e) {
+    if (e.friendly && p.startsWith('/admin/updates/')) return send(res, e.status, updatesPage(me, { error: e.message }));
+    if (e.friendly && p.startsWith('/admin/keys/')) return send(res, e.status, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), error: e.message }));
     if (e.friendly) return adminPage(res, me, { error: e.message }, e.status);
     throw e;
   }
@@ -108,6 +128,10 @@ async function appApi(req, res, url) {
     db.hello(app.id, String(b.version || '').slice(0, 40));
     return json(res, 200, { ok: true, hub: P.version(), room: app.id });
   }
+  // which version to run: { follow: 'stable' } | { follow: 'tag', tag } | { follow: 'stay' }; asked by the room's deploy.sh
+  if (req.method === 'GET' && sub === 'update') return json(res, 200, db.plan(app));
+  // the shared keys this room is allowed, by name
+  if (req.method === 'GET' && sub === 'keys') return json(res, 200, { keys: db.keysFor(app.id) });
   return json(res, 404, { error: 'The Hub has no such call.' });
 }
 

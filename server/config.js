@@ -25,4 +25,8 @@ module.exports = {
   // development only: with no Cloudflare settings, treat every request as this person (refused when NODE_ENV=production)
   DEV_EMAIL: String(env.HUB_DEV_EMAIL || '').trim().toLowerCase(),
   PROD: env.NODE_ENV === 'production',
+  // reading the rooms' releases: a GitHub token is needed for private repos (or save one as the shared key GITHUB_TOKEN)
+  GITHUB_TOKEN: String(env.GITHUB_TOKEN || '').trim(),
+  // only tests point this somewhere else
+  GITHUB_API: (env.GITHUB_API || 'https://api.github.com').replace(/\/+$/, ''),
 };
