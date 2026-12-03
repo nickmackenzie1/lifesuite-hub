@@ -129,3 +129,22 @@ ones, get patch notes, announcements of new ones etc, plugins too that apply to 
 - Design for other chats: Desk and Library now have a `CLAUDE.md` line pointing at `docs/DESIGN.md` here. Desk gets the
   House look as a theme, never by rewriting its base styles (it has many themes). Stereo's repo still needs that line.
 
+
+## Ideas: new rooms, and the TV box (user, 2026-12-03)
+**New machine:** a TV box (Bazzite, RX 580 8 GB, 64 GB RAM) at `192.168.4.25`, managed with Arcane. Ollama runs there
+on the GPU (`:11434`, LAN only) for invisible plumbing (speech to entry, reading a photo). Decided: **Immich runs on
+the TV box** with the photo library on a Synology share and its database on the box's own disk.
+
+New room ideas the user said yes to:
+- **Crib:** a baby log (feeds, sleep, nappies, milestones). Hands-free entry: say it, Whisper + Ollama on the TV box
+  turn it into the entry that was said (plumbing only). Calm: no targets, no "overdue" alerts.
+- **Doorframe:** the kids' heights and milestones over the years, like pencil marks on a door frame. Feeds Almanac.
+- **Pantry:** what's in the cupboards. Snap a receipt or a shelf and a vision model reads it (plumbing). Open question:
+  Kitchen's grocery list or Pantry's, one owner only.
+- **Intercom:** a house voice assistant (Home Assistant voice + Ollama) that answers by asking the owner rooms
+  ("what's for dinner?" asks Kitchen) and reads back their real data, never its own.
+- **Garage** (car service, warranties) folds into Manual's gentle maintenance list rather than a new room.
+
+Parked, because they break "no AI-written text in the UI" (only if that rule changes):
+- **Nightstand:** bedtime stories written by a model and read aloud.
+- **Mailbox:** school emails and bills summarised into to-dos. A version that only files them into Cabinet would fit.
