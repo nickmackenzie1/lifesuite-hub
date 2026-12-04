@@ -33,6 +33,8 @@ data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and 
   better-sqlite3 with a Preact PWA (repo `keeper`). The shared rules above are about behaviour and look, not stack.
 - One Docker container on the Synology, deployed like Desk and Stereo (push to `main` → CI → `stable` → the NAS follows
   `stable` with `deploy.sh`).
+- Each push to `main` also publishes `ghcr.io/nickmackenzie1/lifesuite-hub:stable` (and `:v<version>`) for machines
+  that pull an image instead of building (the TV box, via Arcane).
 - The user develops on Windows.
 
 ## Commits
