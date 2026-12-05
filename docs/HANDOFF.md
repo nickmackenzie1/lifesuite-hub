@@ -148,3 +148,14 @@ New room ideas the user said yes to:
 Parked, because they break "no AI-written text in the UI" (only if that rule changes):
 - **Nightstand:** bedtime stories written by a model and read aloud.
 - **Mailbox:** school emails and bills summarised into to-dos. A version that only files them into Cabinet would fit.
+
+## Decided: our own VPN instead of Cloudflare (user, 2026-12-04)
+The user dropped Cloudflare ("we set up all this infrastructure and we rely on Cloudflare"). Outside access is now
+WireGuard (wg-easy, rootful Podman on the TV box), one forwarded port (UDP 51820 on the eero), and the Synology DDNS name
+for the address. Working on the user's phone over cellular.
+Open, for the next work on sign-in:
+- **Who is this person, without Cloudflare Access?** Options: each wg-easy client has a fixed VPN address (10.8.0.x)
+  that the hub could map to a family member; or the hub's own sign-in (passkeys) for every room. At home, on Wi-Fi,
+  there is no VPN address, so the hub needs its own sign-in either way.
+- **Library** still runs a Cloudflare tunnel at keeper.mackenzie.house and its House sign-in checks Cloudflare's token;
+  to be retired (stop cloudflared on the NAS, delete the tunnel in Cloudflare Zero Trust), reached over the VPN after.

@@ -7,11 +7,14 @@ apps each person can open, the app switcher, shared keys and notifications. **It
 data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and the backlog.
 
 ## Rules (from the user, these override everything; they apply to every app in the suite)
-- **One front door: Cloudflare.** The suite is reached through Cloudflare Tunnel + Cloudflare Access (decided
-  2026-11-30; it already works well for Library at keeper.mackenzie.house). No port forwarding, DDNS or Let's Encrypt
-  HTTP challenge. The hub never trusts a Cloudflare header on its own: it verifies the signed
-  `Cf-Access-Jwt-Assertion` token (signature against the team's public keys, audience, expiry) on every request.
-- **Sensitive apps get their own stricter Access rule:** cameras (NVR) and money (budget). Only named accounts, shorter
+- **One front door: our own WireGuard VPN, no Cloudflare** (user, 2026-12-04; replaces the Cloudflare Tunnel + Access
+  decision of 2026-11-30). wg-easy runs on the TV box (192.168.4.25); the eero forwards exactly one port, UDP 51820, to
+  it; the Synology's DDNS name (synology.me) keeps the address current. Nothing else is forwarded, no app is ever on the
+  public internet, and no traffic goes through a third party. Outside the house, family devices switch the VPN on and
+  use the apps at their home addresses. Each device has its own key and is revoked by deleting it in wg-easy.
+  Code that checks Cloudflare's `Cf-Access-Jwt-Assertion` is now unused; how the hub knows who someone is without
+  Access is an open question in `docs/HANDOFF.md`.
+- **Sensitive apps get their own stricter sign-in:** cameras (NVR) and money (budget). Only named accounts, shorter
   sessions. Never rely on the shared front door alone for these.
 - **Each kind of data has one owner app.** Other apps ask the owner (the hub introduces them); nobody keeps a copy that
   can drift.
