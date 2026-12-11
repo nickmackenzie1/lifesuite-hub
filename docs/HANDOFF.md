@@ -159,3 +159,8 @@ Open, for the next work on sign-in:
   there is no VPN address, so the hub needs its own sign-in either way.
 - **Library** still runs a Cloudflare tunnel at keeper.mackenzie.house and its House sign-in checks Cloudflare's token;
   to be retired (stop cloudflared on the NAS, delete the tunnel in Cloudflare Zero Trust), reached over the VPN after.
+- Pocket ID for the House sign-in (user, 2026-12-10, https://pocket-id.org/blog/pocket-id-v3): a self-hosted,
+  passkey-only sign-in (OpenID Connect) with users, groups and signup links. It could answer "who is this person,
+  without Cloudflare Access?": the Hub and the rooms sign in through it, and Immich, Open WebUI, Arcane, Paperless,
+  Audiobookshelf and HomeBox can use it too (one family login). Needs HTTPS and a fixed name (passkeys are tied to a
+  domain), e.g. id.mackenzie.house with a certificate on the home network.
