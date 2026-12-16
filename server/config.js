@@ -20,6 +20,14 @@ module.exports = {
   AUDS: String(env.CF_ACCESS_AUD || '').split(',').map(s => s.trim()).filter(Boolean),
   // where Cloudflare's signing keys are read from; only tests point this somewhere else
   CERTS_URL: env.CF_ACCESS_CERTS_URL || '',
+  // Sign-in with Pocket ID (OpenID Connect): the provider's address, and this Hub's client from Pocket ID's OIDC Clients page
+  OIDC_ISSUER: String(env.OIDC_ISSUER || '').trim().replace(/\/+$/, ''),
+  OIDC_CLIENT_ID: String(env.OIDC_CLIENT_ID || '').trim(),
+  OIDC_CLIENT_SECRET: String(env.OIDC_CLIENT_SECRET || '').trim(),
+  // the Hub's own address as people type it (https://hub.mackenzie.house); the sign-in comes back to <HUB_URL>/auth/callback
+  HUB_URL: String(env.HUB_URL || '').trim().replace(/\/+$/, ''),
+  // how long a Hub sign-in lasts before Pocket ID is asked again (it is quick with a passkey)
+  SESSION_DAYS: Math.min(Math.max(+env.HUB_SESSION_DAYS || 30, 1), 90),
   // the first admin: added (or made admin again) every time the hub starts, so nobody can lock the house out
   ADMIN_EMAIL: String(env.ADMIN_EMAIL || '').trim().toLowerCase(),
   // development only: with no Cloudflare settings, treat every request as this person (refused when NODE_ENV=production)

@@ -1,11 +1,13 @@
 'use strict';
-/* Every request to the Hub. People come in through Cloudflare (checked in access.js); rooms (apps) call the
-   /api/app/* routes with their own key. */
+/* Every request to the Hub. People sign in with their passkey through Pocket ID (/auth/*, server/oidc.js) and get a
+   Hub session (checked in access.js); rooms (apps) call the /api/app/* routes with their own key. */
 const fs = require('fs');
 const path = require('path');
 const C = require('./config');
 const db = require('./db');
-const { who } = require('./access');
+const access = require('./access');
+const { who } = access;
+const oidc = require('./oidc');
 const P = require('./pages');
 const updates = require('./updates');
 
@@ -20,7 +22,7 @@ function send(res, code, body, type = 'text/html; charset=utf-8', extra = {}) {
   res.end(body);
 }
 const json = (res, code, obj) => send(res, code, JSON.stringify(obj), 'application/json; charset=utf-8');
-const redirect = (res, to) => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...SECURITY }); res.end(); };
+const redirect = (res, to, extra = {}) => { res.writeHead(303, { Location: to, 'Cache-Control': 'no-store', ...SECURITY, ...extra }); res.end(); };
 
 function readBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
@@ -50,7 +52,7 @@ function sameOrigin(req) {
 const pub = a => ({ id: a.id, name: a.name, url: a.url, kind: a.kind, about: a.about, room: a.room });
 
 const NOTES = {
-  member: 'Added to the family.', removed: 'Taken off the list.', role: 'Role saved.',
+  member: 'Added to the family.', reset: 'Sign-in reset. Their next Pocket ID sign-in links the account again.', removed: 'Taken off the list.', role: 'Role saved.',
   keys: 'Keys saved.', app: 'Room added.', appgone: 'Room removed.',
   repo: 'Repo saved.', plan: 'Saved. The room picks this up the next time its deploy script runs.', checked: 'Checked GitHub.',
   shared: 'Key saved.', sharedgone: 'Key removed.',
@@ -79,6 +81,12 @@ async function admin(req, res, url, me) {
       case '/admin/members/add': db.addMember({ email: f.get('email'), name: f.get('name'), role: f.get('role') }); return redirect(res, '/admin?done=member');
       case '/admin/members/remove': db.removeMember(f.get('email'), me.email); return redirect(res, '/admin?done=removed');
       case '/admin/members/role': db.setRole(f.get('email'), f.get('role')); return redirect(res, '/admin?done=role');
+      case '/admin/members/reset': {
+        const m = db.member(f.get('email'));
+        if (!m) throw new db.HubError('They’re not in the family list.', 404);
+        db.forgetAccount(m.email); db.endSessionsFor(m.email);
+        return redirect(res, '/admin?done=reset');
+      }
       case '/admin/access': db.setAccess(f.get('email'), f.getAll('app')); return redirect(res, '/admin?done=keys');
       case '/admin/apps/add': {
         const { app, token } = db.addApp({ id: f.get('id'), name: f.get('name'), url: f.get('url'), kind: f.get('kind'), about: f.get('about'), room: f.get('room') });
@@ -135,6 +143,46 @@ async function appApi(req, res, url) {
   return json(res, 404, { error: 'The Hub has no such call.' });
 }
 
+// signing in and out with Pocket ID
+async function auth(req, res, url) {
+  const p = url.pathname;
+  if (p === '/auth/login' && req.method === 'GET') {
+    if (!oidc.configured()) return send(res, 403, P.signedOut());
+    let go;
+    try { go = await oidc.start(url.searchParams.get('next')); } catch (e) {
+      console.error(new Date().toISOString(), 'sign-in provider', e.message);
+      return send(res, 503, P.signInProblem('Pocket ID can’t be reached right now. Check that it’s running, then try again.'));
+    }
+    return redirect(res, go.url, { 'Set-Cookie': access.setCookie(access.STATE(), go.state, 600) });
+  }
+  if (p === '/auth/callback' && req.method === 'GET') {
+    if (!oidc.configured()) return send(res, 403, P.signedOut());
+    const clear = { 'Set-Cookie': access.setCookie(access.STATE(), '', 0) };
+    if (url.searchParams.get('error')) return send(res, 400, P.signInProblem('The sign-in didn’t finish. Nothing changed.'), undefined, clear);
+    let id;
+    try {
+      id = await oidc.finish({ code: url.searchParams.get('code'), state: url.searchParams.get('state'), browserState: access.cookie(req, access.STATE()) });
+    } catch (e) {
+      if (e instanceof oidc.SignInError) return send(res, 400, P.signInProblem(P.esc(e.message)), undefined, clear);
+      console.error(new Date().toISOString(), 'sign-in', e.message);
+      return send(res, 503, P.signInProblem('Pocket ID can’t be reached right now. Check that it’s running, then try again.'), undefined, clear);
+    }
+    if (!db.member(id.email)) return send(res, 403, P.notFamily(id.email), undefined, clear);
+    if (!db.bindAccount(id.email, id.sub)) {
+      console.warn(new Date().toISOString(), `sign-in refused: ${id.email} came from a different Pocket ID account than before`);
+      return send(res, 403, P.signInProblem(`${P.esc(id.email)} is already linked to a different Pocket ID account. An admin can reset it on the Family page.`), undefined, clear);
+    }
+    const token = db.newSession(id.email, C.SESSION_DAYS);
+    return redirect(res, id.next, { 'Set-Cookie': [clear['Set-Cookie'], access.setCookie(access.SESSION(), token, C.SESSION_DAYS * 86400)] });
+  }
+  if (p === '/auth/logout' && req.method === 'POST') {
+    if (!sameOrigin(req)) return send(res, 403, P.signedOut());
+    db.endSession(access.cookie(req, access.SESSION()));
+    return send(res, 200, P.signedOutDone(), undefined, { 'Set-Cookie': access.setCookie(access.SESSION(), '', 0) });
+  }
+  return send(res, 404, P.notFound(null));
+}
+
 const CSS = path.join(C.PUBLIC_DIR, 'hub.css');
 
 async function handle(req, res) {
@@ -145,9 +193,14 @@ async function handle(req, res) {
     if (p === '/healthz') return send(res, 200, 'ok', 'text/plain; charset=utf-8');
     if (p === '/hub.css' && req.method === 'GET') return send(res, 200, fs.readFileSync(CSS), 'text/css; charset=utf-8', { 'Cache-Control': 'public, max-age=300' });
     if (p.startsWith('/api/app/')) return await appApi(req, res, url);
+    if (p.startsWith('/auth/')) return await auth(req, res, url);
 
     const id = await who(req);
-    if (!id) return send(res, 403, P.signedOut());
+    if (!id) {
+      if (p.startsWith('/api/')) return json(res, 401, { error: 'Sign in first.' });
+      if (oidc.configured() && req.method === 'GET') return redirect(res, '/auth/login?next=' + encodeURIComponent(p + url.search));
+      return send(res, 403, P.signedOut());
+    }
     me = db.member(id.email);
     if (!me) return send(res, 403, P.notFamily(id.email));
 

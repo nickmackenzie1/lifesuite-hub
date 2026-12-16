@@ -164,3 +164,19 @@ Open, for the next work on sign-in:
   without Cloudflare Access?": the Hub and the rooms sign in through it, and Immich, Open WebUI, Arcane, Paperless,
   Audiobookshelf and HomeBox can use it too (one family login). Needs HTTPS and a fixed name (passkeys are tied to a
   domain), e.g. id.mackenzie.house with a certificate on the home network.
+
+## Decided: Pocket ID is the House sign-in (user, 2026-12-15)
+The user wants one easy, passkey sign-in for the whole House before the family tests the apps. Pocket ID runs on the TV
+box at id.mackenzie.house (behind Caddy, wildcard certificate). Plan:
+- **Built rooms** (Hub, Desk, Stereo/Music, Library) are each their own Pocket ID OIDC client, sharing one small sign-in
+  module (Node's crypto only). Pocket ID says who you are; the Hub still says which rooms you can open (`/api/me`,
+  `/api/app/member`), remembered by each room so they keep working when the Hub is down.
+- **Plugged-in apps** with OIDC (Immich, Open WebUI, Arcane, Paperless, Audiobookshelf, HomeBox) sign in with Pocket ID
+  directly. Apps without it get Tinyauth (Pocket ID login) in Caddy with `forward_auth`; phone apps that can't pass a
+  login page (Subsonic clients) keep their own login.
+- **Sensitive rooms** (cameras, budget) get their own Pocket ID client, shorter sessions and a Pocket ID group.
+- Done 2026-12-15: the Hub's sign-in (`/auth/login`, `/auth/callback`, `/auth/logout`, `server/oidc.js`): code flow with
+  PKCE, ID token checked (signature RS/PS/ES/EdDSA, issuer, audience, expiry, nonce), state tied to the browser,
+  sessions stored hashed for 30 days, each email tied to the first Pocket ID account (`members.oidc_sub`, reset from the
+  Family page). Next: Desk, Library, Music.
+

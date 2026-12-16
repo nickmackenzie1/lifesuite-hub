@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS keys (
   note    TEXT NOT NULL DEFAULT '',
   updated INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash TEXT PRIMARY KEY,
+  email      TEXT NOT NULL REFERENCES members(email) ON DELETE CASCADE ON UPDATE CASCADE,
+  created    INTEGER NOT NULL,
+  expires    INTEGER NOT NULL
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS key_access (
   name TEXT NOT NULL REFERENCES keys(name) ON DELETE CASCADE,
   app  TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
@@ -66,6 +72,9 @@ CREATE TABLE IF NOT EXISTS key_access (
   const have = new Set(db.prepare('PRAGMA table_info(apps)').all().map(c => c.name));
   const add = { repo: 'TEXT', auto: 'INTEGER NOT NULL DEFAULT 1', pinned: 'TEXT', checked: 'INTEGER', check_error: 'TEXT' };
   for (const [c, t] of Object.entries(add)) if (!have.has(c)) db.exec(`ALTER TABLE apps ADD COLUMN ${c} ${t}`);
+  // the Pocket ID account a member signed in with first; later sign-ins with the same email must be that account
+  const mem = new Set(db.prepare('PRAGMA table_info(members)').all().map(c => c.name));
+  if (!mem.has('oidc_sub')) db.exec('ALTER TABLE members ADD COLUMN oidc_sub TEXT');
 }
 
 const now = () => Date.now();
@@ -83,7 +92,7 @@ const clip = (s, n) => String(s || '').trim().slice(0, n);
 
 /* members */
 const member = email => db.prepare('SELECT email, name, role, added FROM members WHERE email = ?').get(cleanEmail(email)) || null;
-const members = () => db.prepare("SELECT email, name, role, added FROM members ORDER BY role = 'admin' DESC, name, email").all();
+const members = () => db.prepare("SELECT email, name, role, added, oidc_sub IS NOT NULL AS linked FROM members ORDER BY role = 'admin' DESC, name, email").all();
 const adminCount = () => db.prepare("SELECT COUNT(*) AS n FROM members WHERE role = 'admin'").get().n;
 
 function addMember({ email, name, role }) {
@@ -114,6 +123,30 @@ function ensureAdmin(email) {
   if (!member(email)) db.prepare("INSERT INTO members (email, name, role, added) VALUES (?, '', 'admin', ?)").run(email, now());
   else db.prepare("UPDATE members SET role = 'admin' WHERE email = ?").run(email);
 }
+
+/* sign-in: which Pocket ID account belongs to which member, and Hub sessions (only a hash of each is kept) */
+function bindAccount(email, sub) {
+  const m = db.prepare('SELECT email, oidc_sub FROM members WHERE email = ?').get(cleanEmail(email));
+  if (!m) return false;
+  if (!m.oidc_sub) { db.prepare('UPDATE members SET oidc_sub = ? WHERE email = ?').run(String(sub), m.email); return true; }
+  return m.oidc_sub === String(sub);
+}
+function forgetAccount(email) { db.prepare('UPDATE members SET oidc_sub = NULL WHERE email = ?').run(cleanEmail(email)); }
+const hasAccount = email => !!(db.prepare('SELECT oidc_sub FROM members WHERE email = ?').get(cleanEmail(email)) || {}).oidc_sub;
+function newSession(email, days) {
+  const token = newToken();
+  const t = now();
+  db.prepare('DELETE FROM sessions WHERE expires < ?').run(t);
+  db.prepare('INSERT INTO sessions (token_hash, email, created, expires) VALUES (?, ?, ?, ?)').run(hash(token), cleanEmail(email), t, t + days * 864e5);
+  return token;
+}
+function session(token) {
+  if (!token || typeof token !== 'string' || token.length > 100) return null;
+  const s = db.prepare('SELECT email, expires FROM sessions WHERE token_hash = ?').get(hash(token));
+  return s && s.expires > now() ? s.email : null;
+}
+const endSession = token => { if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash(token)); };
+const endSessionsFor = email => db.prepare('DELETE FROM sessions WHERE email = ?').run(cleanEmail(email));
 
 /* apps */
 const APP_COLS = 'id, name, url, kind, about, room, version, last_seen, added, repo, auto, pinned, checked, check_error';
@@ -250,6 +283,7 @@ function setAccess(email, appIds) {
 
 module.exports = {
   HubError, member, members, addMember, setRole, removeMember, ensureAdmin,
+  bindAccount, forgetAccount, hasAccount, newSession, session, endSession, endSessionsFor,
   app, apps, addApp, newAppToken, removeApp, appByToken, hello,
   canOpen, appsFor, accessList, setAccess,
   setRepo, setPlan, plan, saveReleases, releases, vtag,

@@ -88,3 +88,7 @@ form.row label.check { flex: 0 0 auto; flex-direction: row; gap: 8px; align-item
 fieldset.plan legend { float: none; font: 500 12px var(--mono); letter-spacing: 0.12em; color: var(--text-3); text-transform: uppercase; margin-right: 12px; }
 .block p { margin: 0; }
 form.center { margin-bottom: 8px; }
+
+/* sign out, in the top bar next to the name */
+.bar form.signout { margin: 0 0 0 12px; }
+.bar form.signout button { font: 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; padding: 4px 10px; min-height: 28px; }

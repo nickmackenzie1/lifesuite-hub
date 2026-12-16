@@ -35,7 +35,7 @@ function layout({ title, me, body, nav }) {
 </head>
 <body>
 <div class="page">
-<header class="bar"><span>MACKENZIE.HOUSE</span><span class="mid">HUB</span><span class="end">${who}</span></header>
+<header class="bar"><span>MACKENZIE.HOUSE</span><span class="mid">HUB</span><span class="end">${who}${me && C.OIDC_ISSUER ? `<form method="post" action="/auth/logout" class="inline signout"><button type="submit" class="quiet">Sign out</button></form>` : ''}</span></header>
 ${me ? `<nav class="tabs" aria-label="Hub">${tab('/', 'ROOMS')}${me.role === 'admin' ? tab('/admin', 'FAMILY &amp; KEYS') + tab('/admin/updates', 'UPDATES') + tab('/admin/keys', 'SHARED KEYS') : ''}</nav>` : ''}
 <main>${body}</main>
 <footer class="bar foot"><span>HUB ${esc(version())}</span><span class="mid">NOTHING HERE LEAVES THE HOUSE</span><span class="end"></span></footer>
@@ -83,7 +83,8 @@ function admin({ me, members, apps, access, note, error }) {
 <label class="sr" for="role-${esc(m.email)}">Role for ${esc(m.email)}</label>
 <select id="role-${esc(m.email)}" name="role"><option value="member"${m.role === 'member' ? ' selected' : ''}>Family</option><option value="admin"${m.role === 'admin' ? ' selected' : ''}>Admin</option></select>
 <button type="submit" class="quiet">Save</button></form></td>
-<td>${m.email === me.email ? '<span class="mono dim">YOU</span>' : `<form method="post" action="/admin/members/remove" class="inline"><input type="hidden" name="email" value="${esc(m.email)}"><button type="submit" class="quiet">Take off the list</button></form>`}</td>
+<td class="actions">${m.linked ? `<form method="post" action="/admin/members/reset" class="inline"><input type="hidden" name="email" value="${esc(m.email)}"><button type="submit" class="quiet" title="Unlink their Pocket ID account and sign them out everywhere">Reset sign-in</button></form>` : '<span class="mono dim">NOT SIGNED IN YET</span>'}
+${m.email === me.email ? '<span class="mono dim">YOU</span>' : `<form method="post" action="/admin/members/remove" class="inline"><input type="hidden" name="email" value="${esc(m.email)}"><button type="submit" class="quiet">Take off the list</button></form>`}</td>
 </tr>`).join('');
 
   const appRows = apps.map(a => `<tr>
@@ -229,10 +230,12 @@ ${keys.length ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Note</th
 }
 
 const plain = (title, me, line) => layout({ title, me, body: hero(title, line) });
-const signedOut = () => plain('The front door', null, 'This page opens through the House’s Cloudflare sign-in. Go to the Hub’s address and sign in there.');
+const signedOut = () => plain('The front door', null, 'The Hub’s sign-in isn’t set up yet. Whoever runs the House needs to add Pocket ID to its settings.');
+const signInProblem = line => plain('Not signed in', null, `${line} <a href="/auth/login">Try again</a>.`);
+const signedOutDone = () => plain('Signed out', null, 'You’re signed out of the Hub. <a href="/auth/login">Sign in again</a>.');
 const notFamily = email => plain('Not on the list yet', null, `You’re signed in as ${esc(email)}, but that address isn’t in the family list. Ask whoever runs the House to add you.`);
 const notAdmin = me => plain('Admins only', me, 'This room is for whoever runs the House.');
 const notFound = me => plain('Nothing here', me, 'This door doesn’t lead anywhere. <a href="/">Back to the rooms</a>.');
 const oops = me => plain('Something went wrong', me, 'The Hub tripped over something. Nothing was lost. Try again in a moment.');
 
-module.exports = { home, admin, updates, sharedKeys, signedOut, notFamily, notAdmin, notFound, oops, esc, version };
+module.exports = { home, admin, updates, sharedKeys, signedOut, signInProblem, signedOutDone, notFamily, notAdmin, notFound, oops, esc, version };

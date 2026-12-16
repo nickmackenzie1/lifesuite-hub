@@ -1,8 +1,13 @@
 'use strict';
-/* Who is this? Cloudflare Access signs every request it lets through with a JWT (RS256). We check the signature
+/* Who is this? With Pocket ID set up (OIDC_* in .env), the answer is the Hub's own session cookie, given out by
+   /auth/callback after a passkey sign-in (server/oidc.js). The older Cloudflare Access check below still works if
+   only CF_ACCESS_* is set, but the House no longer uses Cloudflare (2026-12-04).
+   Cloudflare Access signs every request it lets through with a JWT (RS256). We check the signature
    against the team's public keys, the audience, the issuer and the expiry. A bare header is never trusted. */
 const crypto = require('crypto');
 const C = require('./config');
+const oidc = require('./oidc');
+const db = require('./db');
 
 let keys = new Map();
 let fetchedAt = 0;
@@ -57,13 +62,26 @@ function cookie(req, name) {
   return '';
 }
 
-const configured = () => !!(C.TEAM && C.AUDS.length);
+const cloudflare = () => !!(C.TEAM && C.AUDS.length);
+const configured = () => oidc.configured() || cloudflare();
 const devMode = () => !configured() && !!C.DEV_EMAIL && !C.PROD;
+
+// the Hub's own sign-in cookie; __Host- keeps it to this exact address over https
+const secure = () => C.HUB_URL.startsWith('https://');
+const SESSION = () => (secure() ? '__Host-hub_session' : 'hub_session');
+const STATE = () => (secure() ? '__Host-hub_signin' : 'hub_signin');
+function setCookie(name, value, maxAgeSec) {
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secure() ? '; Secure' : ''}`;
+}
 
 async function who(req) {
   if (devMode()) return { email: C.DEV_EMAIL, dev: true };
-  if (!configured()) return null;
+  if (oidc.configured()) {
+    const email = db.session(cookie(req, SESSION()));
+    return email ? { email } : null;
+  }
+  if (!cloudflare()) return null;
   return verify(req.headers['cf-access-jwt-assertion'] || cookie(req, 'CF_Authorization'));
 }
 
-module.exports = { who, verify, configured, devMode };
+module.exports = { who, verify, configured, devMode, cookie, setCookie, SESSION, STATE };

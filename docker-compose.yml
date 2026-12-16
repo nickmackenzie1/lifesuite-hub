@@ -9,3 +9,6 @@ services:
       - "${HUB_PORT:-8686}:8686"
     volumes:
       - ./data:/data
+    # the House's names all live on the TV box (Caddy); this way the Hub finds Pocket ID even if the router's DNS doesn't
+    extra_hosts:
+      - "id.mackenzie.house:192.168.4.25"

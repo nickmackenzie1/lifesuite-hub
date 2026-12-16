@@ -12,8 +12,9 @@ data.** `docs/HANDOFF.md` has the decisions made so far, the open questions and 
   it; the Synology's DDNS name (synology.me) keeps the address current. Nothing else is forwarded, no app is ever on the
   public internet, and no traffic goes through a third party. Outside the house, family devices switch the VPN on and
   use the apps at their home addresses. Each device has its own key and is revoked by deleting it in wg-easy.
-  Code that checks Cloudflare's `Cf-Access-Jwt-Assertion` is now unused; how the hub knows who someone is without
-  Access is an open question in `docs/HANDOFF.md`.
+  **Sign-in is Pocket ID** (passkeys, OpenID Connect) at id.mackenzie.house (user, 2026-12-15): the Hub is an OIDC
+  client (`server/oidc.js`) and gives its own session; each room becomes its own Pocket ID client next. The old
+  Cloudflare `Cf-Access-Jwt-Assertion` check still runs only if `CF_ACCESS_*` is set.
 - **Sensitive apps get their own stricter sign-in:** cameras (NVR) and money (budget). Only named accounts, shorter
   sessions. Never rely on the shared front door alone for these.
 - **Each kind of data has one owner app.** Other apps ask the owner (the hub introduces them); nobody keeps a copy that
