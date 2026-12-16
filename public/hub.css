@@ -105,3 +105,11 @@ div.row label { display: flex; flex-direction: column; gap: 6px; font-size: 13px
 form.row label.check { align-self: center; }
 a.button { display: inline-flex; align-items: center; font: 500 13px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 12px 18px; min-height: 44px; text-decoration: none; }
 a.button:hover { color: var(--on-accent); background: var(--accent-soft); }
+ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+ol.steps li.step { display: grid; grid-template-columns: 48px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+ol.steps h3 { margin: 0 0 4px; font: 600 15px var(--body); display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; }
+ol.steps .num { color: var(--text-3); padding-top: 2px; }
+ol.steps li.done .num { color: var(--accent); }
+ol.steps li.doing h3 .mono { color: var(--accent-soft); }
+ol.steps li.stuck { border-left: 2px solid var(--accent); padding-left: 10px; }
+details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

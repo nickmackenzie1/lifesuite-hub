@@ -12,6 +12,7 @@ const P = require('./pages');
 const updates = require('./updates');
 const sb = require('./switchboard');
 const bp = require('./blueprint');
+const builder = require('./builder');
 
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -57,7 +58,7 @@ const NOTES = {
   member: 'Added to the family.', reset: 'Sign-in reset. Their next Pocket ID sign-in links the account again.', removed: 'Taken off the list.', role: 'Role saved.',
   keys: 'Keys saved.', app: 'Room added.', appgone: 'Room removed.',
   repo: 'Repo saved.', plan: 'Saved. The room picks this up the next time its deploy script runs.', checked: 'Checked GitHub.',
-  shared: 'Key saved.', ai: 'Switchboard saved.', sharedgone: 'Key removed.',
+  shared: 'Key saved.', ai: 'Switchboard saved.', connections: 'Addresses saved.', sharedgone: 'Key removed.',
 };
 
 function adminPage(res, me, extra = {}, status = 200) {
@@ -85,7 +86,7 @@ async function admin(req, res, url, me) {
   if (req.method === 'GET' && p === '/admin') return adminPage(res, me, { note: done });
   if (req.method === 'GET' && p === '/admin/updates') return send(res, 200, updatesPage(me, { note: done }));
   if (req.method === 'GET' && p === '/admin/switchboard') return send(res, 200, await switchboardPage(me, { note: done }));
-  if (req.method === 'GET' && p === '/admin/blueprint') return send(res, 200, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, note: done }));
+  if (req.method === 'GET' && p === '/admin/blueprint') return send(res, 200, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, note: done, connections: await builder.connections() }));
   if (req.method === 'GET' && p === '/admin/blueprint/download') {
     const o = bp.made(url.searchParams.get('id'));
     if (!o) return send(res, 404, P.notFound(me));
@@ -96,7 +97,7 @@ async function admin(req, res, url, me) {
   if (req.method === 'GET' && p === '/admin/blueprint/room') {
     const o = bp.made(url.searchParams.get('id'));
     if (!o) return send(res, 404, P.notFound(me));
-    return send(res, 200, P.blueprintMade({ me, o, steps: bp.steps(o, null), registered: !!db.app(o.id) }));
+    return send(res, 200, P.blueprintMade({ me, o, steps: bp.steps(o, null), job: builder.job(o.id), STEPS: builder.STEPS }));
   }
   if (req.method === 'GET' && p === '/admin/keys') return send(res, 200, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), note: done }));
   if (req.method !== 'POST') return send(res, 404, P.notFound(me));
@@ -131,12 +132,17 @@ async function admin(req, res, url, me) {
       case '/admin/switchboard/save': sb.save(f, db.apps()); return redirect(res, '/admin/switchboard?done=ai');
       case '/admin/blueprint/make': {
         const o = bp.check({ name: f.get('name'), id: f.get('id'), about: f.get('about'), sub: f.get('sub'), port: f.get('port'), where: f.get('where'), owner: f.get('owner') });
-        if (db.app(o.id) && f.get('register')) throw new db.HubError(`There’s already a room called ${o.id} on the Family page.`);
+        if (db.app(o.id) || bp.made(o.id)) throw new db.HubError(`There’s already a room called ${o.id}.`);
         bp.saveMade(o);
-        let key = null;
-        if (f.get('register')) key = db.addApp({ id: o.id, name: o.name, url: `https://${o.host}`, kind: 'built', about: o.about }).token;
-        return send(res, 200, P.blueprintMade({ me, o, steps: bp.steps(o, key), key, registered: !!key || !!db.app(o.id) }));
+        builder.run(o.id).catch(e => console.error('add a room', e));
+        return redirect(res, `/admin/blueprint/room?id=${encodeURIComponent(o.id)}`);
       }
+      case '/admin/blueprint/run': {
+        if (!bp.made(f.get('id'))) throw new db.HubError('No such room.', 404);
+        builder.run(f.get('id')).catch(e => console.error('add a room', e));
+        return redirect(res, `/admin/blueprint/room?id=${encodeURIComponent(f.get('id'))}`);
+      }
+      case '/admin/blueprint/connections': builder.saveConnections(f); return redirect(res, '/admin/blueprint?done=connections');
       case '/admin/keys/save': db.saveKey({ name: f.get('name'), value: f.get('value'), note: f.get('note'), apps: f.getAll('app') }); return redirect(res, '/admin/keys?done=shared');
       case '/admin/keys/remove': db.removeKey(f.get('name')); return redirect(res, '/admin/keys?done=sharedgone');
       default: return send(res, 404, P.notFound(me));
@@ -144,7 +150,7 @@ async function admin(req, res, url, me) {
   } catch (e) {
     if (e.friendly && p.startsWith('/admin/updates/')) return send(res, e.status, updatesPage(me, { error: e.message }));
     if (e.friendly && p.startsWith('/admin/switchboard/')) return send(res, e.status, await switchboardPage(me, { error: e.message }));
-    if (e.friendly && p.startsWith('/admin/blueprint/')) return send(res, e.status, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, error: e.message, form: Object.fromEntries(f) }));
+    if (e.friendly && p.startsWith('/admin/blueprint/')) return send(res, e.status, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, error: e.message, form: Object.fromEntries(f), connections: await builder.connections() }));
     if (e.friendly && p.startsWith('/admin/keys/')) return send(res, e.status, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), error: e.message }));
     if (e.friendly) return adminPage(res, me, { error: e.message }, e.status);
     throw e;

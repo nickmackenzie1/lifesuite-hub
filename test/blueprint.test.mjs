@@ -38,21 +38,22 @@ test('bad input, or a port already in use, gets a plain explanation', async () =
   assert.equal(r.status, 400);
 });
 
-test('making a room adds it to the Hub with a key, and shows the steps filled in', async () => {
-  const r = await make({ name: 'Pantry', about: 'What’s in the cupboards.', port: '8700', where: 'box', owner: 'nickmackenzie1', register: '1' });
-  assert.equal(r.status, 200);
-  const page = await r.text();
-  const app = db.app('pantry');
-  assert.equal(app.url, 'https://pantry.mackenzie.house');
-  const key = /HUB_KEY=([A-Za-z0-9_-]{30,})/.exec(page)[1];
-  assert.equal(db.appByToken(key).id, 'pantry', 'the key shown is the room’s real key');
-  assert.match(page, /https:\/\/pantry\.mackenzie\.house\/auth\/callback/);
-  assert.match(page, /reverse_proxy 192\.168\.4\.25:8700/);
-  // later visits show the steps again, but never the key
-  const again = await (await fetch(`${base}/admin/blueprint/room?id=pantry`)).text();
-  assert.doesNotMatch(again, new RegExp(key));
+test('making a room starts setting it up, and says plainly what it still needs', async () => {
+  const r = await make({ name: 'Pantry', about: 'What’s in the cupboards.', port: '8700', where: 'box', owner: 'nickmackenzie1' });
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('location'), '/admin/blueprint/room?id=pantry');
+  let page = '';
+  for (let i = 0; i < 50; i++) {
+    page = await (await fetch(`${base}/admin/blueprint/room?id=pantry`)).text();
+    if (/STOPPED HERE/.test(page)) break;
+    await new Promise(res => setTimeout(res, 50));
+  }
+  assert.match(page, /STOPPED HERE/);
+  assert.match(page, /GITHUB_TOKEN/, 'with no GitHub token yet, it says which key to save');
+  assert.match(page, /Try again/);
+  assert.match(page, /https:\/\/pantry\.mackenzie\.house\/auth\/callback/, 'the by-hand steps are still there');
   // the same short name twice is refused
-  assert.equal((await make({ name: 'Pantry', port: '8701', register: '1' })).status, 400);
+  assert.equal((await make({ name: 'Pantry', port: '8701' })).status, 400);
 });
 
 test('the starter unpacks, has no blanks left, keeps secrets out, and its own tests pass', async () => {

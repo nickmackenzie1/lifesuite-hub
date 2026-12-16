@@ -218,3 +218,16 @@ deleted on GitHub).
   starter's own tests run in the Hub's tests. Not done yet: creating the GitHub repo, the Pocket ID client and the
   Caddy route for you (the "add rooms and addresses from the Hub" idea above: Pocket ID's API and Caddy's admin API).
 
+## Built: Add a room does everything (user, 2026-12-15: pasting the steps "is a no starter")
+`server/builder.js`: after the form, a background job (progress on the room's page, refreshing itself) makes the
+private GitHub repo and pushes the starter through the Git Data API (GITHUB_TOKEN with repo + workflow), makes the
+Pocket ID client and a secret (v3 API `/api/admin/clients`, POCKET_ID_API_KEY), adds the address to the running Caddy
+through its admin API (route `@id` house-room-<id>, first in the *.mackenzie.house subroute; put back every five
+minutes if Caddy restarted), waits for the GitHub run on that commit, then makes and starts the Arcane project
+(Arcane 3: `/api/agents/0/projects` multipart + `/deploy?action=up`; Arcane 2: `/api/environments/0/projects` +
+`/up`; ARCANE_API_KEY) with a named data volume and `user: "0:0"` for rootless Podman. A fresh room key and the client
+secret go only into Arcane's `.env`; the Hub stores neither. Every step is safe to run again. NAS rooms stop before
+Arcane with the one command to run there. One-time setup (keys, Caddy admin listener locked to the NAS by firewalld):
+README, "Add a room: set up once". Open: Caddy changes aren't written to the Caddyfile (the Hub re-adds them); if the
+user ever wants them permanent, the Caddyfile could `import` a folder the Hub writes through a helper on the box.
+

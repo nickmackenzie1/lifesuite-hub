@@ -19,9 +19,11 @@ WireGuard VPN. No Cloudflare.
 - The front page: the rooms you have a key to.
 - **Switchboard** (Hub → Switchboard): the House's AI. Rooms ask the Hub instead of Ollama; one queue for the GPU
   (people waiting first), a model per room, Claude when Ollama can't answer (rooms allowed it), and what each room used.
-- **Add a room** (Blueprint, Hub → Add a room): name, address and port in, a starter repo out (sign-in, Hub client,
-  Switchboard, ntfy, the House look, CI image, compose file, deploy script, CLAUDE.md), plus the Pocket ID, Caddy and
-  `.env` steps filled in. The room is added to the Hub with its key.
+- **Add a room** (Hub → Add a room): name, address and port in, a running app out. The Hub makes the private GitHub
+  repo and pushes a starter (sign-in, Hub client, Switchboard, ntfy, the House look, CI image, compose file, deploy
+  script, CLAUDE.md), makes the Pocket ID client, adds the address to Caddy, waits for the image, and starts it in
+  Arcane with its `.env`. Progress shows step by step; "Try again" carries on from a stop. Secrets go straight into
+  the room's `.env` in Arcane and are never kept by the Hub.
 - An API the rooms call with their key: is this person allowed in, which rooms can they see, and "I'm up, on version X".
 
 ## Setting it up on the NAS
@@ -46,6 +48,33 @@ WireGuard VPN. No Cloudflare.
    **Family & keys**. Each person's email in the Hub must match their Pocket ID email.
 6. **Switchboard:** the Hub looks for Ollama at `http://192.168.4.25:11434` (change it on the Switchboard page). The
    box's firewall must let the NAS reach port 11434. For the Claude fallback, save `ANTHROPIC_API_KEY` under Shared keys.
+
+## Add a room: set up once
+
+The Hub needs four things to set rooms up on its own. The Add a room page shows which are connected.
+1. **GitHub:** a token that can make repos and push workflows (classic token: `repo` and `workflow`), saved under
+   Shared keys as `GITHUB_TOKEN`.
+2. **Pocket ID:** Settings → Admin → API keys → a key allowed to manage clients, saved as `POCKET_ID_API_KEY`.
+3. **Arcane:** Settings → API keys → a key, saved as `ARCANE_API_KEY`. Arcane must be able to pull from ghcr.io
+   (the same as for Music: public images, or ghcr.io credentials under Arcane's registries).
+4. **Caddy on the TV box:** let it take changes from the Hub, and only from the Hub.
+   - At the top of `~/caddy/Caddyfile`, in the global options block:
+     ```
+     {
+         admin 0.0.0.0:2019 {
+             origins 192.168.4.25:2019
+         }
+     }
+     ```
+   - Publish the port in Caddy's compose file (`- "2019:2019"`) and recreate it.
+   - Only the NAS may reach it:
+     ```sh
+     sudo firewall-cmd --permanent --add-rich-rule='rule priority="-10" family="ipv4" source address="192.168.4.21" port port="2019" protocol="tcp" accept'
+     sudo firewall-cmd --permanent --add-rich-rule='rule priority="-5" family="ipv4" port port="2019" protocol="tcp" reject'
+     sudo firewall-cmd --reload
+     ```
+   Addresses added this way live in the running Caddy; when Caddy restarts from its Caddyfile, the Hub puts them back
+   within five minutes.
 
 ## Working on it
 Node 22.5 or newer, nothing to install. `npm test` runs the tests (a fake Pocket ID signs tokens; the real Hub checks

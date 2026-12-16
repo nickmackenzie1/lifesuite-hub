@@ -298,16 +298,38 @@ ${recentRows ? `<div class="scroll"><table><thead><tr><th>When</th><th>Room</th>
   });
 }
 
-function blueprint({ me, made, taken, note, error, form = {} }) {
+function connectionsBlock(c) {
+  if (!c) return '';
+  const row = (name, state, how) => `<tr><td>${name}</td><td class="mono">${state === 'ok' ? 'CONNECTED' : 'NOT YET'}</td><td>${state === 'ok' ? '' : `<span class="dim">${esc(state)}.</span> ${how}`}</td></tr>`;
+  return `<section class="block" aria-labelledby="bp-conn">
+<h2 id="bp-conn" class="label">WHAT THE HUB USES TO SET A ROOM UP</h2>
+<div class="scroll"><table><thead><tr><th>Where</th><th>State</th><th></th></tr></thead><tbody>
+${row('GitHub', c.github, 'A token that can make repos and push workflows (classic: <span class="mono">repo</span> and <span class="mono">workflow</span>), saved under <a href="/admin/keys">Shared keys</a> as GITHUB_TOKEN.')}
+${row('Pocket ID', c.pocket, 'Pocket ID → Settings → Admin → API keys: a key allowed to manage clients, saved under <a href="/admin/keys">Shared keys</a> as POCKET_ID_API_KEY.')}
+${row('Caddy', c.caddy, 'Once, on the TV box: let Caddy take changes from the Hub (the README’s “Caddy for Add a room”).')}
+${row('Arcane', c.arcane, 'Arcane → Settings → API keys: a key, saved under <a href="/admin/keys">Shared keys</a> as ARCANE_API_KEY.')}
+</tbody></table></div>
+<details><summary class="mono dim">ADDRESSES</summary>
+<form method="post" action="/admin/blueprint/connections" class="row">
+<label>Pocket ID<input name="pocket" value="${esc(c.urls.pocket)}" autocomplete="off"></label>
+<label>Caddy’s admin API<input name="caddy" value="${esc(c.urls.caddy)}" autocomplete="off"></label>
+<label>Arcane<input name="arcane" value="${esc(c.urls.arcane)}" autocomplete="off"></label>
+<label>Arcane environment<input name="arcane_env" value="${esc(c.urls.arcaneEnv)}" autocomplete="off"></label>
+<button type="submit" class="quiet">Save</button>
+</form></details>
+</section>`;
+}
+
+function blueprint({ me, made, taken, note, error, form = {}, connections }) {
   const v = k => esc(form[k] || '');
   const where = form.where === 'nas' ? 'nas' : 'box';
   const used = [...new Set([...taken.keys()].filter(n => n >= 1024).sort((a, b) => a - b))].join(', ');
   const list = made.map(o => `<tr><td>${esc(o.name)} <span class="mono dim">${esc(o.id)}</span></td><td class="mono">${esc(o.host)}</td>
 <td class="mono">${o.where === 'nas' ? 'NAS' : 'TV BOX'} · ${esc(o.port)}</td><td class="mono">${esc(o.made)}</td>
-<td class="actions"><a class="mono" href="/admin/blueprint/room?id=${esc(o.id)}">STEPS</a> · <a class="mono" href="/admin/blueprint/download?id=${esc(o.id)}">STARTER</a></td></tr>`).join('');
+<td class="actions"><a class="mono" href="/admin/blueprint/room?id=${esc(o.id)}">PROGRESS</a> · <a class="mono" href="/admin/blueprint/download?id=${esc(o.id)}">STARTER</a></td></tr>`).join('');
   return layout({
     title: 'Add a room', me, nav: '/admin/blueprint',
-    body: `${hero('Add a room', 'A new app for the House in about ten minutes. Fill this in and the Hub hands you a starter with the House’s sign-in, look, AI, notifications, build and deploy already set up, then the steps with your values filled in.')}
+    body: `${hero('Add a room', 'A new app for the House. Fill this in and the Hub does the rest: the GitHub repo with a starter (the House’s sign-in, look, AI, notifications, build and deploy), the Pocket ID client, the address in Caddy, and the app running in Arcane.')}
 ${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
 <section class="block" aria-labelledby="bp-h">
 <h2 id="bp-h" class="label">THE NEW ROOM</h2>
@@ -319,8 +341,7 @@ ${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
 <label>One line about it<input name="about" maxlength="140" placeholder="What’s in the cupboards." value="${v('about')}" autocomplete="off"></label>
 <label>Runs on<select name="where"><option value="box"${where === 'box' ? ' selected' : ''}>The TV box (Arcane pulls the image)</option><option value="nas"${where === 'nas' ? ' selected' : ''}>The NAS (deploy.sh builds it)</option></select></label>
 <label>GitHub account<input name="owner" maxlength="39" value="${v('owner') || 'nickmackenzie1'}" autocomplete="off"></label>
-<label class="check"><input type="checkbox" name="register" value="1"${form.name && !form.register ? '' : ' checked'}> Add it to the Hub’s rooms and make its key</label>
-<button type="submit">Make the starter</button>
+<button type="submit">Make the room</button>
 </form>
 <p class="dim">Leave the short name and address empty to use the name. Ports already taken: ${used}.</p>
 </section>
@@ -334,25 +355,43 @@ ${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
 <li>A CLAUDE.md with the House’s rules, a README and a handoff file.</li>
 </ul>
 </section>
+${connectionsBlock(connections)}
 ${list ? `<section class="block" aria-labelledby="bp-made"><h2 id="bp-made" class="label">MADE SO FAR</h2><div class="scroll"><table><thead><tr><th>Room</th><th>Address</th><th>Where</th><th>Made</th><th></th></tr></thead><tbody>${list}</tbody></table></div></section>` : ''}`,
   });
 }
 
-function blueprintMade({ me, o, steps, key, registered }) {
-  const step = (n, title, body) => `<section class="block" aria-labelledby="st-${n}"><h2 id="st-${n}" class="label">${String(n).padStart(2, '0')} · ${title}</h2>${body}</section>`;
+function blueprintMade({ me, o, steps, job, STEPS }) {
+  const word = { done: 'DONE', doing: 'WORKING ON IT', waiting: 'NEXT', stuck: 'STOPPED HERE' };
+  const anyStuck = STEPS.some(([n]) => job.steps[n] === 'stuck');
+  const allDone = STEPS.every(([n]) => job.steps[n] === 'done');
+  const rows = STEPS.map(([n, label], i) => {
+    const st = job.steps[n] || 'waiting';
+    const notes = (job.notes[n] || []).map(t => `<li>${n === 'open' && /^https:/.test(t) ? `<a href="${esc(t)}" rel="noreferrer">${esc(t)}</a>` : esc(t)}</li>`).join('');
+    return `<li class="step ${esc(st)}"><span class="mono num">${String(i + 1).padStart(2, '0')}</span><div><h3>${esc(label)} <span class="mono dim">${word[st] || ''}</span></h3>${notes ? `<ul class="plainlist dim">${notes}</ul>` : ''}</div></li>`;
+  }).join('');
+  const line = job.running ? 'The Hub is setting it up. This page keeps itself up to date; you can leave it.'
+    : allDone ? `${esc(o.name)} is up. Give family a key on <a href="/admin">Family &amp; keys</a>.`
+    : anyStuck ? 'It stopped at the step below. Fix what it says, then try again: finished steps are kept.'
+    : 'Not started yet.';
   return layout({
     title: o.name, me, nav: '/admin/blueprint',
-    body: `${hero(o.name, `${esc(o.about)} The starter is ready; these are the steps, with ${esc(o.name)}’s values filled in.`)}
-${key ? `<div class="notice" role="status">The room key is in step 05. It’s shown once: if you lose it, make a new one on Family &amp; keys.</div>` : ''}
-${step(1, 'THE STARTER', `<p><a class="button" href="/admin/blueprint/download?id=${esc(o.id)}">Download ${esc(o.id)}.tar.gz</a></p>`)}
-${step(2, 'GITHUB', `<p>Make an empty private repo called <span class="mono">${esc(o.id)}</span> (<a href="${esc(steps.repo)}" rel="noreferrer">open GitHub</a>; leave out the README), then in a terminal where you downloaded it:</p><pre class="code">${esc(steps.git)}</pre><p class="dim">The first push runs the tests and publishes <span class="mono">ghcr.io/${esc(o.owner)}/${esc(o.id)}:stable</span> in about five minutes.</p>`)}
-${step(3, 'POCKET ID', `<p>At <a href="https://id.mackenzie.house" rel="noreferrer">id.mackenzie.house</a>: Administration → OIDC Clients → Add.</p><pre class="code">Name:          ${esc(steps.pocket.name)}
-Callback URL:  ${esc(steps.pocket.callback)}</pre><p class="dim">Copy the client ID and secret for step 05.</p>`)}
-${step(4, 'CADDY', `<p>Add this inside the wildcard block of <span class="mono">~/caddy/Caddyfile</span> on the TV box, then run <span class="mono">podman restart caddy</span>.</p><pre class="code">${esc(steps.caddy)}</pre>`)}
-${step(5, 'ITS .ENV', `<pre class="code">${esc(steps.env)}</pre>${registered && !key ? '<p class="dim">The room is on the Family page; its key was shown when it was made. Lost it? “New key” there.</p>' : ''}`)}
-${step(6, 'RUN IT', `<p>${esc(steps.run)}</p>`)}
-${step(7, 'OPEN IT', `<p><a href="${esc(steps.url)}" rel="noreferrer">${esc(steps.url)}</a>: Pocket ID, your passkey, and you’re in. Give family a key to it on <a href="/admin">Family &amp; keys</a>.</p>`)}`,
-  });
+    body: `${hero(o.name, `${esc(o.about)} ${line}`)}
+<section class="block" aria-labelledby="pr-h">
+<h2 id="pr-h" class="label">${esc(o.host.toUpperCase())} · ${o.where === 'nas' ? 'NAS' : 'TV BOX'} · PORT ${esc(o.port)}</h2>
+<ol class="steps">${rows}</ol>
+${!job.running && !allDone ? `<form method="post" action="/admin/blueprint/run"><input type="hidden" name="id" value="${esc(o.id)}"><button type="submit">${anyStuck ? 'Try again' : 'Start'}</button></form>` : ''}
+</section>
+<section class="block" aria-labelledby="pr-more">
+<h2 id="pr-more" class="label">ALSO</h2>
+<p><a class="mono" href="/admin/blueprint/download?id=${esc(o.id)}">DOWNLOAD THE STARTER</a> <span class="dim">(the same files that went to GitHub)</span></p>
+<details><summary class="mono dim">DOING IT BY HAND INSTEAD</summary>
+<pre class="code">${esc(steps.git)}</pre>
+<pre class="code">Pocket ID client: ${esc(steps.pocket.name)}, callback ${esc(steps.pocket.callback)}</pre>
+<pre class="code">${esc(steps.caddy)}</pre>
+<pre class="code">${esc(steps.env)}</pre>
+</details>
+</section>`,
+  }).replace('<meta name="color-scheme" content="dark">', `<meta name="color-scheme" content="dark">${job.running ? '\n<meta http-equiv="refresh" content="4">' : ''}`);
 }
 
 const plain = (title, me, line) => layout({ title, me, body: hero(title, line) });
