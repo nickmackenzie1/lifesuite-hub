@@ -180,3 +180,14 @@ box at id.mackenzie.house (behind Caddy, wildcard certificate). Plan:
   sessions stored hashed for 30 days, each email tied to the first Pocket ID account (`members.oidc_sub`, reset from the
   Family page). Next: Desk, Library, Music.
 
+## Idea: add rooms and addresses from the Hub (user, 2026-12-15)
+"Where can I manage and make new ones visually in the hub", instead of pasting Caddyfile blocks and Pocket ID settings
+in a terminal. One "Add a room" form (name, address like music.mackenzie.house, which box and port, Pocket ID yes/no)
+that: adds the route through Caddy's admin API on the TV box (the wildcard certificate and AdGuard's
+*.mackenzie.house already cover any new name); creates the Pocket ID OIDC client through Pocket ID's API (an API key
+made in Pocket ID), with the callback filled in; and shows the client ID and secret once to paste into the room's
+`.env` (or hands them to the room like a shared key). Also lists what's already routed. Open: Caddy's admin API listens
+on localhost only by default; the Hub runs on the NAS, so either a small helper on the box or an admin listener on the
+LAN locked to the NAS's address. Changes made through the API should be written back to the Caddyfile so a restart
+keeps them.
+
