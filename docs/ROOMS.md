@@ -13,17 +13,18 @@ HUB_URL=http://192.168.1.10:8686   # the Hub's address on the NAS (its LAN IP an
 HUB_KEY=<the key>
 ```
 
-Use the NAS address, not `https://hub.mackenzie.house`: Cloudflare Access sits in front of that one and would stop a
-room's server from reaching the Hub (it has no person to sign in). Inside a Docker container `localhost` is the
-container itself, so give the NAS's IP.
+Use the NAS address (its LAN IP and HUB_PORT), not `https://hub.mackenzie.house`: a room's server talks to the
+Hub directly. Inside a Docker container `localhost` is the container itself, so give the NAS's IP.
 
 Lost it? "New key" makes another (the old one stops working).
 
-## 2. Who is this person? (the room checks Cloudflare itself)
+## 2. Who is this person? (Pocket ID)
 
-Every room sits behind the same Cloudflare Access team as the Hub, so each request already carries a signed
-`Cf-Access-Jwt-Assertion`. The room verifies it the same way the Hub does (`server/access.js` in the Hub repo: copy it;
-the room's own AUD tag goes in its `.env`). That gives the room the person's email without asking the Hub anything.
+Each room is its own Pocket ID OIDC client (Pocket ID → Administration → OIDC Clients) and signs people in itself with
+the Hub's module (`server/oidc.js` in the Hub; the standalone copy rooms use is `server/blueprint-files/server/oidc.js`,
+also in Music as `server/lib/oidc.js`). That gives the room the person's email; then it asks the Hub whether they have
+a key (step 3). The easiest start is the Hub's **Add a room** page (Blueprint), which hands you a starter with all of
+this wired up.
 
 ## 3. Ask the Hub (server to server, never from the browser)
 
@@ -76,3 +77,19 @@ order the room prefers. Keep them in memory; don't write them to disk.
 
 `docs/DESIGN.md`: the shared frame (top bar, breadcrumb `THE HOUSE / <ROOM>`, room number, type, orange accent, calm
 rules) wraps the room; the inside can have its own character.
+
+## 4. AI: Switchboard
+
+Rooms don't call Ollama themselves: they ask the Hub, which lines requests up for the one GPU (people waiting first),
+picks the model (Hub → Switchboard: one default, or one per room), falls back to Claude for rooms allowed it (shared key
+`ANTHROPIC_API_KEY`), and logs times and token counts per room. Prompts and answers are never kept.
+
+| Call | Answer |
+|---|---|
+| `POST /api/app/ai/chat` with `{ messages, system?, json?, priority?: "now"\|"later", model?, timeout_s? }` | `{ text, engine: "ollama"\|"claude", model, wait_ms, run_ms, tokens: { in, out } }` |
+| `GET /api/app/ai/models` | `{ up, default, models: [...], fallback }` |
+| `/api/app/ai/ollama/api/chat` (and generate, embed, embeddings, tags, show, ps, version) | Ollama's own API, through the queue. For rooms already written against Ollama: use `<HUB_URL>/api/app/ai/ollama` as the Ollama address and add the room key. `X-Priority: now` puts a request ahead. Pulling or deleting models isn't passed on. |
+
+If the Hub doesn't answer, a room calls Ollama directly (`OLLAMA_URL`), so AI keeps working when the Hub is down
+(`server/blueprint-files/server/ai.js` does this). AI stays plumbing: the "no AI-written text in the UI" rule holds.
+

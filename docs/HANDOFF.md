@@ -204,3 +204,17 @@ so they don't fight over the GPU, handle the Claude fallback in one place, and l
 note was cut off after "Panel's m…"; ask what the rest was.) Still plumbing only: the "no AI-written text in the UI"
 rule applies to whatever the rooms show.
 
+## Built: Switchboard and Blueprint, as pages in the Hub (user, 2026-12-15: "build those two pages into hub")
+Not separate apps (two empty repos, nickmackenzie1/blueprint and nickmackenzie1/switchboard, were made first and can be
+deleted on GitHub).
+- **Switchboard** (`server/switchboard.js`, Hub → Switchboard): rooms call `/api/app/ai/chat` or the Ollama
+  passthrough with their room key. One queue (slots: 1 by default, for the 8 GB RX 580), "now" before "later", a House
+  default model and a model per room (the user's note was cut off at "Panel's m…"; read as Panel's model settings
+  living here), Claude fallback per room with the shared key ANTHROPIC_API_KEY (default model claude-haiku-5-5), a log
+  of times and token counts (`ai_log`, 30 days, never prompts or answers). Rooms fall back to Ollama directly when the
+  Hub is down. Not done yet: moving Mailbox, Music, Chameleon, Request and Panel over to it (each room's own change).
+- **Blueprint** (`server/blueprint.js`, `server/blueprint-files/`, Hub → Add a room): a form makes a starter repo
+  (.tar.gz), adds the room with its key, and shows the GitHub, Pocket ID, Caddy, `.env` and run steps filled in. The
+  starter's own tests run in the Hub's tests. Not done yet: creating the GitHub repo, the Pocket ID client and the
+  Caddy route for you (the "add rooms and addresses from the Hub" idea above: Pocket ID's API and Caddy's admin API).
+

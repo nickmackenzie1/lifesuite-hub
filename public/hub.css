@@ -92,3 +92,16 @@ form.center { margin-bottom: 8px; }
 /* sign out, in the top bar next to the name */
 .bar form.signout { margin: 0 0 0 12px; }
 .bar form.signout button { font: 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; padding: 4px 10px; min-height: 28px; }
+
+/* switchboard and add a room */
+.plainlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+form.stack { display: flex; flex-direction: column; gap: 36px; }
+.block .row label select, .block .row label input { width: 100%; }
+pre.code { margin: 0; padding: 14px 16px; border: 1px solid var(--line-strong); background: var(--raised); font: 13px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; word-break: break-all; }
+div.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+div.row label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); flex: 1 1 200px; }
+.suffix { display: flex; align-items: center; gap: 8px; }
+.suffix input { flex: 1 1 auto; min-width: 0; }
+form.row label.check { align-self: center; }
+a.button { display: inline-flex; align-items: center; font: 500 13px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-accent); background: var(--accent); padding: 12px 18px; min-height: 44px; text-decoration: none; }
+a.button:hover { color: var(--on-accent); background: var(--accent-soft); }

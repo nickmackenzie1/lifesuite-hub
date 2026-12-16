@@ -17,6 +17,11 @@ WireGuard VPN. No Cloudflare.
 - The rooms: add your own rooms (each gets a key, shown once) and plugged-in ones (listed and linked).
 - Keys: tick which rooms each family member can open. Admins can open everything.
 - The front page: the rooms you have a key to.
+- **Switchboard** (Hub → Switchboard): the House's AI. Rooms ask the Hub instead of Ollama; one queue for the GPU
+  (people waiting first), a model per room, Claude when Ollama can't answer (rooms allowed it), and what each room used.
+- **Add a room** (Blueprint, Hub → Add a room): name, address and port in, a starter repo out (sign-in, Hub client,
+  Switchboard, ntfy, the House look, CI image, compose file, deploy script, CLAUDE.md), plus the Pocket ID, Caddy and
+  `.env` steps filled in. The room is added to the Hub with its key.
 - An API the rooms call with their key: is this person allowed in, which rooms can they see, and "I'm up, on version X".
 
 ## Setting it up on the NAS
@@ -39,6 +44,8 @@ WireGuard VPN. No Cloudflare.
    puts the old version back if a new one won't start. The log is `data/deploy.log`.
 5. Open `https://hub.mackenzie.house`, sign in with your passkey, and add the family and the rooms under
    **Family & keys**. Each person's email in the Hub must match their Pocket ID email.
+6. **Switchboard:** the Hub looks for Ollama at `http://192.168.4.25:11434` (change it on the Switchboard page). The
+   box's firewall must let the NAS reach port 11434. For the Claude fallback, save `ANTHROPIC_API_KEY` under Shared keys.
 
 ## Working on it
 Node 22.5 or newer, nothing to install. `npm test` runs the tests (a fake Pocket ID signs tokens; the real Hub checks

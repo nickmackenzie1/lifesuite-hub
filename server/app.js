@@ -10,6 +10,8 @@ const { who } = access;
 const oidc = require('./oidc');
 const P = require('./pages');
 const updates = require('./updates');
+const sb = require('./switchboard');
+const bp = require('./blueprint');
 
 const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
@@ -55,7 +57,7 @@ const NOTES = {
   member: 'Added to the family.', reset: 'Sign-in reset. Their next Pocket ID sign-in links the account again.', removed: 'Taken off the list.', role: 'Role saved.',
   keys: 'Keys saved.', app: 'Room added.', appgone: 'Room removed.',
   repo: 'Repo saved.', plan: 'Saved. The room picks this up the next time its deploy script runs.', checked: 'Checked GitHub.',
-  shared: 'Key saved.', sharedgone: 'Key removed.',
+  shared: 'Key saved.', ai: 'Switchboard saved.', sharedgone: 'Key removed.',
 };
 
 function adminPage(res, me, extra = {}, status = 200) {
@@ -65,6 +67,16 @@ const keyNote = (a, token) => ({
   html: `The key for ${P.esc(a.name)} is below. It’s shown once: put it in that room’s <code>.env</code> as <code>HUB_KEY</code>, with <code>HUB_URL</code> set to this Hub’s address.<br><br><code data-key="${P.esc(token)}">${P.esc(token)}</code>`,
 });
 
+async function switchboardPage(me, extra = {}) {
+  const [models, loaded] = await Promise.all([sb.models(true), sb.loaded()]);
+  const apps = db.apps().filter(a => a.kind === 'built');
+  return P.switchboard({
+    me, cfg: sb.cfg(), defaults: sb.DEFAULTS, models, loaded, status: sb.status(), hasClaude: !!sb.claudeKey(),
+    rooms: apps.map(a => ({ id: a.id, name: a.name, model: sb.roomModel(a.id), fallback: sb.roomFallback(a.id) })),
+    summary: db.aiSummary(7), recent: db.aiRecent(40), names: new Map(db.apps().map(a => [a.id, a.name])), ...extra,
+  });
+}
+
 const updatesPage = (me, extra) => P.updates({ me, apps: db.apps().map(a => ({ ...a, releases: db.releases(a.id), plan: db.plan(a) })), ...extra });
 
 async function admin(req, res, url, me) {
@@ -72,6 +84,20 @@ async function admin(req, res, url, me) {
   const done = NOTES[url.searchParams.get('done')] ? { text: NOTES[url.searchParams.get('done')] } : null;
   if (req.method === 'GET' && p === '/admin') return adminPage(res, me, { note: done });
   if (req.method === 'GET' && p === '/admin/updates') return send(res, 200, updatesPage(me, { note: done }));
+  if (req.method === 'GET' && p === '/admin/switchboard') return send(res, 200, await switchboardPage(me, { note: done }));
+  if (req.method === 'GET' && p === '/admin/blueprint') return send(res, 200, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, note: done }));
+  if (req.method === 'GET' && p === '/admin/blueprint/download') {
+    const o = bp.made(url.searchParams.get('id'));
+    if (!o) return send(res, 404, P.notFound(me));
+    const gz = bp.tarGz(o.id, bp.render(o));
+    res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="${o.id}.tar.gz"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(gz);
+  }
+  if (req.method === 'GET' && p === '/admin/blueprint/room') {
+    const o = bp.made(url.searchParams.get('id'));
+    if (!o) return send(res, 404, P.notFound(me));
+    return send(res, 200, P.blueprintMade({ me, o, steps: bp.steps(o, null), registered: !!db.app(o.id) }));
+  }
   if (req.method === 'GET' && p === '/admin/keys') return send(res, 200, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), note: done }));
   if (req.method !== 'POST') return send(res, 404, P.notFound(me));
   if (!sameOrigin(req)) return send(res, 403, P.notAdmin(me));
@@ -102,12 +128,23 @@ async function admin(req, res, url, me) {
       }
       case '/admin/updates/plan': db.setPlan(f.get('id'), f.get('mode') === 'auto', f.get('pinned')); return redirect(res, '/admin/updates?done=plan');
       case '/admin/updates/check': await updates.checkAll(); return redirect(res, '/admin/updates?done=checked');
+      case '/admin/switchboard/save': sb.save(f, db.apps()); return redirect(res, '/admin/switchboard?done=ai');
+      case '/admin/blueprint/make': {
+        const o = bp.check({ name: f.get('name'), id: f.get('id'), about: f.get('about'), sub: f.get('sub'), port: f.get('port'), where: f.get('where'), owner: f.get('owner') });
+        if (db.app(o.id) && f.get('register')) throw new db.HubError(`There’s already a room called ${o.id} on the Family page.`);
+        bp.saveMade(o);
+        let key = null;
+        if (f.get('register')) key = db.addApp({ id: o.id, name: o.name, url: `https://${o.host}`, kind: 'built', about: o.about }).token;
+        return send(res, 200, P.blueprintMade({ me, o, steps: bp.steps(o, key), key, registered: !!key || !!db.app(o.id) }));
+      }
       case '/admin/keys/save': db.saveKey({ name: f.get('name'), value: f.get('value'), note: f.get('note'), apps: f.getAll('app') }); return redirect(res, '/admin/keys?done=shared');
       case '/admin/keys/remove': db.removeKey(f.get('name')); return redirect(res, '/admin/keys?done=sharedgone');
       default: return send(res, 404, P.notFound(me));
     }
   } catch (e) {
     if (e.friendly && p.startsWith('/admin/updates/')) return send(res, e.status, updatesPage(me, { error: e.message }));
+    if (e.friendly && p.startsWith('/admin/switchboard/')) return send(res, e.status, await switchboardPage(me, { error: e.message }));
+    if (e.friendly && p.startsWith('/admin/blueprint/')) return send(res, e.status, P.blueprint({ me, made: bp.listMade(), taken: bp.TAKEN, error: e.message, form: Object.fromEntries(f) }));
     if (e.friendly && p.startsWith('/admin/keys/')) return send(res, e.status, P.sharedKeys({ me, keys: db.keys(), apps: db.apps(), error: e.message }));
     if (e.friendly) return adminPage(res, me, { error: e.message }, e.status);
     throw e;
@@ -120,6 +157,20 @@ async function appApi(req, res, url) {
   const app = m && db.appByToken(m[1]);
   if (!app) return json(res, 401, { error: 'The Hub doesn’t recognise this room’s key.' });
   const sub = url.pathname.slice('/api/app/'.length);
+  // Switchboard: the House's AI, one queue for the GPU (server/switchboard.js)
+  if (req.method === 'POST' && sub === 'ai/chat') {
+    let b;
+    try { b = JSON.parse(await readBody(req, 4 * 1024 * 1024) || '{}'); } catch (e) { if (e.friendly) throw e; throw new db.HubError('That wasn’t valid JSON.'); }
+    return json(res, 200, await sb.chat(app, b));
+  }
+  if (req.method === 'GET' && sub === 'ai/models') {
+    const m = await sb.models();
+    return json(res, 200, { up: m.up, default: sb.roomModel(app.id) || sb.cfg().model, models: m.models.map(x => x.name), fallback: sb.roomFallback(app.id) && !!sb.claudeKey() });
+  }
+  if (sub.startsWith('ai/ollama/')) {
+    const raw = req.method === 'POST' ? await readBody(req, 8 * 1024 * 1024) : '';
+    return sb.passthrough(app, sub.slice('ai/ollama/'.length), req, res, raw);
+  }
   if (req.method === 'GET' && sub === 'member') {
     const mem = db.member(url.searchParams.get('email') || '');
     return json(res, 200, {
@@ -212,6 +263,7 @@ async function handle(req, res) {
     }
     return send(res, 404, P.notFound(me));
   } catch (e) {
+    if (e.friendly && res.headersSent) return res.end();
     if (e.friendly) return p.startsWith('/api/') ? json(res, e.status, { error: e.message }) : send(res, e.status, P.oops(me));
     console.error(new Date().toISOString(), req.method, p, e);
     if (res.headersSent) return res.end();

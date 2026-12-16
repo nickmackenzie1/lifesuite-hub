@@ -1,0 +1,14 @@
+{
+  "name": "__ID__",
+  "version": "0.1.0",
+  "private": true,
+  "description": "__NAME__: a room in the House. __ABOUT__ No dependencies.",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "bump": "node scripts/bump.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

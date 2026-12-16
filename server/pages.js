@@ -36,7 +36,7 @@ function layout({ title, me, body, nav }) {
 <body>
 <div class="page">
 <header class="bar"><span>MACKENZIE.HOUSE</span><span class="mid">HUB</span><span class="end">${who}${me && C.OIDC_ISSUER ? `<form method="post" action="/auth/logout" class="inline signout"><button type="submit" class="quiet">Sign out</button></form>` : ''}</span></header>
-${me ? `<nav class="tabs" aria-label="Hub">${tab('/', 'ROOMS')}${me.role === 'admin' ? tab('/admin', 'FAMILY &amp; KEYS') + tab('/admin/updates', 'UPDATES') + tab('/admin/keys', 'SHARED KEYS') : ''}</nav>` : ''}
+${me ? `<nav class="tabs" aria-label="Hub">${tab('/', 'ROOMS')}${me.role === 'admin' ? tab('/admin', 'FAMILY &amp; KEYS') + tab('/admin/updates', 'UPDATES') + tab('/admin/keys', 'SHARED KEYS') + tab('/admin/switchboard', 'SWITCHBOARD') + tab('/admin/blueprint', 'ADD A ROOM') : ''}</nav>` : ''}
 <main>${body}</main>
 <footer class="bar foot"><span>HUB ${esc(version())}</span><span class="mid">NOTHING HERE LEAVES THE HOUSE</span><span class="end"></span></footer>
 </div>
@@ -113,7 +113,7 @@ ${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
 <div class="scroll"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>${memberRows}</tbody></table></div>
 <form method="post" action="/admin/members/add" class="row">
 <label>Name<input name="name" maxlength="60" autocomplete="off"></label>
-<label>Email (the one they sign in to Cloudflare with)<input name="email" type="email" required maxlength="200" autocomplete="off"></label>
+<label>Email (the one on their Pocket ID account)<input name="email" type="email" required maxlength="200" autocomplete="off"></label>
 <label>Role<select name="role"><option value="member">Family</option><option value="admin">Admin</option></select></label>
 <button type="submit">Add to the family</button>
 </form>
@@ -229,6 +229,132 @@ ${keys.length ? `<div class="scroll"><table><thead><tr><th>Name</th><th>Note</th
   });
 }
 
+const secs = ms => (ms == null ? '—' : ms < 1000 ? `${ms} MS` : ms < 120e3 ? `${(ms / 1000).toFixed(ms < 10e3 ? 1 : 0)} S` : `${Math.round(ms / 60e3)} MIN`);
+const num = n => Number(n || 0).toLocaleString('en-CA');
+const gb = b => (b ? `${(b / 1e9).toFixed(1)} GB` : '');
+
+function switchboard({ me, cfg, defaults, models, loaded, status, hasClaude, rooms, summary, recent, names, note, error }) {
+  const nameOf = id => esc(names.get(id) || id);
+  const modelOptions = (sel, blank) => {
+    const list = models.models.map(m => m.name);
+    if (sel && !list.includes(sel)) list.unshift(sel);
+    return (blank ? `<option value="">${esc(blank)}</option>` : '') + list.map(n => `<option value="${esc(n)}"${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  };
+  const now = [
+    models.up ? `OLLAMA ANSWERS · ${models.models.length} MODEL${models.models.length === 1 ? '' : 'S'}` : 'OLLAMA ISN’T ANSWERING',
+    loaded.length ? `ON THE CARD: ${loaded.map(m => `${esc(m.name)}${m.vram ? ' ' + gb(m.vram) : ''}`).join(', ')}` : 'NOTHING ON THE CARD',
+    `${status.running.length} OF ${status.slots} BUSY`,
+    status.waiting.length ? `${status.waiting.length} WAITING` : 'NOBODY WAITING',
+  ];
+  const busy = [...status.running.map(r => `<li><span class="mono">RUNNING</span> ${nameOf(r.app)} · ${esc(r.model)} · ${secs(r.for_ms)}</li>`),
+    ...status.waiting.map(w => `<li><span class="mono dim">WAITING</span> ${nameOf(w.app)}${w.priority === 'now' ? ' (someone’s waiting)' : ''} · ${secs(w.for_ms)}</li>`)].join('');
+  const roomRows = rooms.map(r => `<tr><td>${esc(r.name)} <span class="mono dim">${esc(r.id)}</span></td>
+<td><label class="sr" for="m-${esc(r.id)}">Model for ${esc(r.name)}</label><select id="m-${esc(r.id)}" name="model.${esc(r.id)}">${modelOptions(r.model, 'The House default')}</select></td>
+<td><label class="check"><input type="checkbox" name="fallback.${esc(r.id)}" value="1"${r.fallback ? ' checked' : ''}> Claude if Ollama can’t answer</label></td></tr>`).join('');
+  const sumRows = summary.map(x => `<tr><td>${nameOf(x.app)}</td><td class="mono">${num(x.n)}</td><td class="mono">${num(x.claude)}</td><td class="mono">${num(x.failed)}</td>
+<td class="mono">${secs(x.wait)}</td><td class="mono">${secs(x.run)}</td><td class="mono">${num(x.tin)} / ${num(x.tout)}</td></tr>`).join('');
+  const recentRows = recent.map(x => `<tr><td class="mono">${ago(x.at)}</td><td>${nameOf(x.app)}</td><td class="mono">${esc(x.engine.toUpperCase())} · ${esc(x.model)}</td>
+<td class="mono">${esc(x.kind)}${x.priority === 'now' ? ' · NOW' : ''}</td><td class="mono">${secs(x.wait_ms)} / ${secs(x.run_ms)}</td><td class="mono">${num(x.tokens_in)} / ${num(x.tokens_out)}</td>
+<td>${x.ok ? (x.note ? `<span class="dim">${esc(x.note)}</span>` : '') : `Didn’t finish${x.note ? `: <span class="dim">${esc(x.note)}</span>` : ''}`}</td></tr>`).join('');
+  return layout({
+    title: 'Switchboard', me, nav: '/admin/switchboard',
+    body: `${hero('Switchboard', 'The House’s AI. Rooms ask here instead of calling Ollama themselves: one line for the graphics card, Claude when Ollama can’t answer, and what each room used. Prompts and answers are never kept.')}
+${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
+<section class="block" aria-labelledby="sb-now">
+<h2 id="sb-now" class="label">NOW</h2>
+<p class="mono">${now.join(' · ')}</p>
+${busy ? `<ul class="plainlist">${busy}</ul>` : ''}
+${models.up ? '' : `<p class="dim">Looked for it at ${esc(cfg.url)}${models.error ? ` (${esc(models.error)})` : ''}. Rooms allowed the fallback use Claude meanwhile.</p>`}
+</section>
+<form method="post" action="/admin/switchboard/save" class="stack">
+<section class="block" aria-labelledby="sb-set">
+<h2 id="sb-set" class="label">SETTINGS</h2>
+<div class="row">
+<label>Ollama’s address<input name="url" value="${esc(cfg.url)}" placeholder="${esc(defaults.url)}" autocomplete="off"></label>
+<label>The House default model${models.models.length ? `<select name="model">${modelOptions(cfg.model)}</select>` : `<input name="model" value="${esc(cfg.model)}" autocomplete="off">`}</label>
+<label>Claude model, for the fallback<input name="claude" value="${esc(cfg.claude)}" autocomplete="off"></label>
+<label>At once on the card<select name="slots">${[1, 2, 3, 4].map(n => `<option${n === cfg.slots ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+</div>
+<p class="dim">${hasClaude ? 'The Claude key is saved (ANTHROPIC_API_KEY under Shared keys).' : 'No Claude key yet: save ANTHROPIC_API_KEY under <a href="/admin/keys">Shared keys</a> to allow the fallback.'} One at a time suits an 8 GB card; more only helps with small models.</p>
+</section>
+<section class="block" aria-labelledby="sb-rooms">
+<h2 id="sb-rooms" class="label">ROOMS</h2>
+${rooms.length ? `<div class="scroll"><table><thead><tr><th>Room</th><th>Model</th><th>Fallback</th></tr></thead><tbody>${roomRows}</tbody></table></div>` : '<p class="empty">No rooms of ours yet.</p>'}
+<div><button type="submit">Save</button></div>
+</section>
+</form>
+<section class="block" aria-labelledby="sb-sum">
+<h2 id="sb-sum" class="label">THE LAST 7 DAYS</h2>
+${sumRows ? `<div class="scroll"><table><thead><tr><th>Room</th><th>Asked</th><th>Claude</th><th>Didn’t finish</th><th>Waited (avg)</th><th>Ran (avg)</th><th>Tokens in / out</th></tr></thead><tbody>${sumRows}</tbody></table></div>` : '<p class="empty">Nothing asked yet.</p>'}
+</section>
+<section class="block" aria-labelledby="sb-log">
+<h2 id="sb-log" class="label">LATELY</h2>
+${recentRows ? `<div class="scroll"><table><thead><tr><th>When</th><th>Room</th><th>Engine</th><th>Kind</th><th>Waited / ran</th><th>Tokens</th><th></th></tr></thead><tbody>${recentRows}</tbody></table></div>` : '<p class="empty">Nothing yet.</p>'}
+</section>
+<section class="block" aria-labelledby="sb-how">
+<h2 id="sb-how" class="label">FOR A ROOM</h2>
+<p>With its room key, a room sends <code class="mono">POST /api/app/ai/chat</code> with <code class="mono">{ messages, system, json, priority: "now" | "later" }</code> and gets back <code class="mono">{ text, engine, model }</code>. Rooms already written for Ollama can use <code class="mono">/api/app/ai/ollama</code> as their Ollama address instead. If the Hub is away, a room calls Ollama directly. Details in <code class="mono">docs/ROOMS.md</code>.</p>
+</section>`,
+  });
+}
+
+function blueprint({ me, made, taken, note, error, form = {} }) {
+  const v = k => esc(form[k] || '');
+  const where = form.where === 'nas' ? 'nas' : 'box';
+  const used = [...new Set([...taken.keys()].filter(n => n >= 1024).sort((a, b) => a - b))].join(', ');
+  const list = made.map(o => `<tr><td>${esc(o.name)} <span class="mono dim">${esc(o.id)}</span></td><td class="mono">${esc(o.host)}</td>
+<td class="mono">${o.where === 'nas' ? 'NAS' : 'TV BOX'} · ${esc(o.port)}</td><td class="mono">${esc(o.made)}</td>
+<td class="actions"><a class="mono" href="/admin/blueprint/room?id=${esc(o.id)}">STEPS</a> · <a class="mono" href="/admin/blueprint/download?id=${esc(o.id)}">STARTER</a></td></tr>`).join('');
+  return layout({
+    title: 'Add a room', me, nav: '/admin/blueprint',
+    body: `${hero('Add a room', 'A new app for the House in about ten minutes. Fill this in and the Hub hands you a starter with the House’s sign-in, look, AI, notifications, build and deploy already set up, then the steps with your values filled in.')}
+${error ? `<div class="notice" role="alert">${esc(error)}</div>` : notice(note)}
+<section class="block" aria-labelledby="bp-h">
+<h2 id="bp-h" class="label">THE NEW ROOM</h2>
+<form method="post" action="/admin/blueprint/make" class="row">
+<label>Name<input name="name" required maxlength="40" pattern="[A-Za-z][A-Za-z0-9 \-]*" placeholder="Pantry" value="${v('name')}" autocomplete="off"></label>
+<label>Short name<input name="id" maxlength="31" pattern="[a-z][a-z0-9\-]*" placeholder="pantry" value="${v('id')}" autocomplete="off"></label>
+<label>Address<span class="suffix"><input name="sub" maxlength="41" pattern="[a-z][a-z0-9\-]*" placeholder="pantry" value="${v('sub')}" autocomplete="off"><span class="mono dim">.mackenzie.house</span></span></label>
+<label>Port<input name="port" type="number" required min="1024" max="65535" placeholder="8700" value="${v('port')}" autocomplete="off"></label>
+<label>One line about it<input name="about" maxlength="140" placeholder="What’s in the cupboards." value="${v('about')}" autocomplete="off"></label>
+<label>Runs on<select name="where"><option value="box"${where === 'box' ? ' selected' : ''}>The TV box (Arcane pulls the image)</option><option value="nas"${where === 'nas' ? ' selected' : ''}>The NAS (deploy.sh builds it)</option></select></label>
+<label>GitHub account<input name="owner" maxlength="39" value="${v('owner') || 'nickmackenzie1'}" autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="register" value="1"${form.name && !form.register ? '' : ' checked'}> Add it to the Hub’s rooms and make its key</label>
+<button type="submit">Make the starter</button>
+</form>
+<p class="dim">Leave the short name and address empty to use the name. Ports already taken: ${used}.</p>
+</section>
+<section class="block" aria-labelledby="bp-what">
+<h2 id="bp-what" class="label">WHAT EVERY STARTER HAS</h2>
+<ul class="plainlist">
+<li>Sign-in with Pocket ID, and the Hub deciding who has a key (remembered when the Hub is away).</li>
+<li>The House look: the Hub’s stylesheet and design tokens, the room switcher, no emoji.</li>
+<li>AI through Switchboard, straight to Ollama when the Hub is away. ntfy for a quiet nudge.</li>
+<li>GitHub tests, a release and an image on every push; a compose file for Arcane; a deploy script for the NAS.</li>
+<li>A CLAUDE.md with the House’s rules, a README and a handoff file.</li>
+</ul>
+</section>
+${list ? `<section class="block" aria-labelledby="bp-made"><h2 id="bp-made" class="label">MADE SO FAR</h2><div class="scroll"><table><thead><tr><th>Room</th><th>Address</th><th>Where</th><th>Made</th><th></th></tr></thead><tbody>${list}</tbody></table></div></section>` : ''}`,
+  });
+}
+
+function blueprintMade({ me, o, steps, key, registered }) {
+  const step = (n, title, body) => `<section class="block" aria-labelledby="st-${n}"><h2 id="st-${n}" class="label">${String(n).padStart(2, '0')} · ${title}</h2>${body}</section>`;
+  return layout({
+    title: o.name, me, nav: '/admin/blueprint',
+    body: `${hero(o.name, `${esc(o.about)} The starter is ready; these are the steps, with ${esc(o.name)}’s values filled in.`)}
+${key ? `<div class="notice" role="status">The room key is in step 05. It’s shown once: if you lose it, make a new one on Family &amp; keys.</div>` : ''}
+${step(1, 'THE STARTER', `<p><a class="button" href="/admin/blueprint/download?id=${esc(o.id)}">Download ${esc(o.id)}.tar.gz</a></p>`)}
+${step(2, 'GITHUB', `<p>Make an empty private repo called <span class="mono">${esc(o.id)}</span> (<a href="${esc(steps.repo)}" rel="noreferrer">open GitHub</a>; leave out the README), then in a terminal where you downloaded it:</p><pre class="code">${esc(steps.git)}</pre><p class="dim">The first push runs the tests and publishes <span class="mono">ghcr.io/${esc(o.owner)}/${esc(o.id)}:stable</span> in about five minutes.</p>`)}
+${step(3, 'POCKET ID', `<p>At <a href="https://id.mackenzie.house" rel="noreferrer">id.mackenzie.house</a>: Administration → OIDC Clients → Add.</p><pre class="code">Name:          ${esc(steps.pocket.name)}
+Callback URL:  ${esc(steps.pocket.callback)}</pre><p class="dim">Copy the client ID and secret for step 05.</p>`)}
+${step(4, 'CADDY', `<p>Add this inside the wildcard block of <span class="mono">~/caddy/Caddyfile</span> on the TV box, then run <span class="mono">podman restart caddy</span>.</p><pre class="code">${esc(steps.caddy)}</pre>`)}
+${step(5, 'ITS .ENV', `<pre class="code">${esc(steps.env)}</pre>${registered && !key ? '<p class="dim">The room is on the Family page; its key was shown when it was made. Lost it? “New key” there.</p>' : ''}`)}
+${step(6, 'RUN IT', `<p>${esc(steps.run)}</p>`)}
+${step(7, 'OPEN IT', `<p><a href="${esc(steps.url)}" rel="noreferrer">${esc(steps.url)}</a>: Pocket ID, your passkey, and you’re in. Give family a key to it on <a href="/admin">Family &amp; keys</a>.</p>`)}`,
+  });
+}
+
 const plain = (title, me, line) => layout({ title, me, body: hero(title, line) });
 const signedOut = () => plain('The front door', null, 'The Hub’s sign-in isn’t set up yet. Whoever runs the House needs to add Pocket ID to its settings.');
 const signInProblem = line => plain('Not signed in', null, `${line} <a href="/auth/login">Try again</a>.`);
@@ -238,4 +364,4 @@ const notAdmin = me => plain('Admins only', me, 'This room is for whoever runs t
 const notFound = me => plain('Nothing here', me, 'This door doesn’t lead anywhere. <a href="/">Back to the rooms</a>.');
 const oops = me => plain('Something went wrong', me, 'The Hub tripped over something. Nothing was lost. Try again in a moment.');
 
-module.exports = { home, admin, updates, sharedKeys, signedOut, signInProblem, signedOutDone, notFamily, notAdmin, notFound, oops, esc, version };
+module.exports = { home, admin, updates, sharedKeys, switchboard, blueprint, blueprintMade, signedOut, signInProblem, signedOutDone, notFamily, notAdmin, notFound, oops, esc, version };

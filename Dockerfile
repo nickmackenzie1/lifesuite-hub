@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json server.js ./
 COPY server ./server
 COPY public ./public
+COPY design ./design
 RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 8686

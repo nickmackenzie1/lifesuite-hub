@@ -1,0 +1,8 @@
+.git
+.github
+data
+certs
+.env
+test
+docs
+node_modules

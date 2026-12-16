@@ -1,0 +1,15 @@
+# __NAME__ on __WHERE_NAME__. __COMPOSE_NOTE__
+services:
+  __ID__:
+    image: ghcr.io/__OWNER__/__ID__:stable
+__BUILD_LINE__    container_name: __ID__
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "__PORT__:__PORT__"
+    volumes:
+      - ./data:/data
+    # the House's names live on the TV box (Caddy); this way the room finds Pocket ID even if the router's DNS doesn't
+    extra_hosts:
+      - "id.mackenzie.house:192.168.4.25"
+__SELINUX__

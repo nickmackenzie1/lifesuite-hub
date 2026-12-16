@@ -61,6 +61,26 @@ CREATE TABLE IF NOT EXISTS sessions (
   created    INTEGER NOT NULL,
   expires    INTEGER NOT NULL
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS settings (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS ai_log (
+  id         INTEGER PRIMARY KEY,
+  at         INTEGER NOT NULL,
+  app        TEXT NOT NULL,
+  engine     TEXT NOT NULL,
+  model      TEXT NOT NULL DEFAULT '',
+  kind       TEXT NOT NULL DEFAULT '',
+  priority   TEXT NOT NULL DEFAULT '',
+  wait_ms    INTEGER NOT NULL DEFAULT 0,
+  run_ms     INTEGER NOT NULL DEFAULT 0,
+  tokens_in  INTEGER NOT NULL DEFAULT 0,
+  tokens_out INTEGER NOT NULL DEFAULT 0,
+  ok         INTEGER NOT NULL DEFAULT 1,
+  note       TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ai_log_at ON ai_log(at);
 CREATE TABLE IF NOT EXISTS key_access (
   name TEXT NOT NULL REFERENCES keys(name) ON DELETE CASCADE,
   app  TEXT NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
@@ -260,6 +280,30 @@ const keysFor = appId => Object.fromEntries(db.prepare(
   'SELECT k.name, k.value FROM keys k JOIN key_access x ON x.name = k.name WHERE x.app = ? ORDER BY k.name').all(appId).map(r => [r.name, r.value]));
 const keyValue = name => (db.prepare('SELECT value FROM keys WHERE name = ?').get(name) || {}).value || '';
 
+/* settings: small values the admin pages change (Switchboard's models, fallback and so on) */
+const setting = (k, def = '') => { const r = db.prepare('SELECT v FROM settings WHERE k = ?').get(String(k)); return r ? r.v : def; };
+function setSetting(k, v) {
+  v = String(v ?? '').trim();
+  if (v === '') db.prepare('DELETE FROM settings WHERE k = ?').run(String(k));
+  else db.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(String(k), v.slice(0, 2000));
+}
+
+const settingsLike = prefix => db.prepare("SELECT k, v FROM settings WHERE k LIKE ? ESCAPE '\\' ORDER BY k").all(String(prefix).replace(/[\\%_]/g, c => '\\' + c) + '%');
+
+/* Switchboard's log: what each room asked the AI for, how long it waited and ran, and the token counts. Never the
+   prompt or the answer (those are the room's own data). Kept 30 days. */
+function logAI(e) {
+  db.prepare(`INSERT INTO ai_log (at, app, engine, model, kind, priority, wait_ms, run_ms, tokens_in, tokens_out, ok, note)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(now(), String(e.app), String(e.engine), String(e.model || '').slice(0, 80),
+    String(e.kind || ''), String(e.priority || ''), Math.round(e.wait_ms || 0), Math.round(e.run_ms || 0),
+    Math.round(e.tokens_in || 0), Math.round(e.tokens_out || 0), e.ok === false ? 0 : 1, String(e.note || '').slice(0, 200));
+  if (Math.random() < 0.02) db.prepare('DELETE FROM ai_log WHERE at < ?').run(now() - 30 * 864e5);
+}
+const aiRecent = (n = 40) => db.prepare('SELECT * FROM ai_log ORDER BY id DESC LIMIT ?').all(n);
+const aiSummary = (days = 7) => db.prepare(`SELECT app, COUNT(*) AS n, SUM(engine = 'claude') AS claude, SUM(ok = 0) AS failed,
+  CAST(AVG(wait_ms) AS INTEGER) AS wait, CAST(AVG(run_ms) AS INTEGER) AS run, SUM(tokens_in) AS tin, SUM(tokens_out) AS tout
+  FROM ai_log WHERE at > ? GROUP BY app ORDER BY n DESC`).all(now() - days * 864e5);
+
 /* access */
 const canOpen = (m, appId) => !!m && (m.role === 'admin'
   || !!db.prepare('SELECT 1 FROM access WHERE email = ? AND app = ?').get(m.email, appId));
@@ -288,4 +332,5 @@ module.exports = {
   canOpen, appsFor, accessList, setAccess,
   setRepo, setPlan, plan, saveReleases, releases, vtag,
   saveKey, keys, removeKey, keysFor, keyValue,
+  setting, setSetting, settingsLike, logAI, aiRecent, aiSummary,
 };

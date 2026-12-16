@@ -5,5 +5,4 @@ certs
 .env
 test
 docs
-design
 node_modules
