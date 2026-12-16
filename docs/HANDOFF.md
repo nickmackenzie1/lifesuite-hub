@@ -191,3 +191,16 @@ on localhost only by default; the Hub runs on the NAS, so either a small helper 
 LAN locked to the NAS's address. Changes made through the API should be written back to the Caddyfile so a restart
 keeps them.
 
+## Idea: Blueprint, a starter repo for new rooms (user, 2026-12-15)
+Every new app sets up the same things again: the GHCR build action, the compose file, Caddy, Pocket ID sign-in, the
+design tokens, ntfy and a deploy script. One template repo would turn a new room into a ten-minute job and keep them all
+consistent. Pieces to take from what exists: the Hub's `server/oidc.js` (also in Music as `server/lib/oidc.js`), the
+CI image job from cratedigger/cadence, `deploy.sh`, `design/tokens.css` + `docs/DESIGN.md`, the room API client
+(`docs/ROOMS.md`), a CLAUDE.md with the House rules. Pairs with "Add a room from the Hub" above.
+
+## Idea: Switchboard, one AI gateway for the House (user, 2026-12-15)
+Mailbox, Stereo, Chameleon, Request and Panel all call qwen3 on the one RX 580. Switchboard would queue those requests
+so they don't fight over the GPU, handle the Claude fallback in one place, and log what each app used. (The user's
+note was cut off after "Panel's m…"; ask what the rest was.) Still plumbing only: the "no AI-written text in the UI"
+rule applies to whatever the rooms show.
+
