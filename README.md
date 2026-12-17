@@ -49,6 +49,33 @@ WireGuard VPN. No Cloudflare.
 6. **Switchboard:** the Hub looks for Ollama at `http://192.168.4.25:11434` (change it on the Switchboard page). The
    box's firewall must let the NAS reach port 11434. For the Claude fallback, save `ANTHROPIC_API_KEY` under Shared keys.
 
+## Running it on the TV box (Arcane), the usual way
+
+Like Music, the box pulls `ghcr.io/nickmackenzie1/lifesuite-hub:stable` and Arcane keeps it up to date. Once:
+`podman network create house` (the Hub and Caddy share it, so the Hub reaches Caddy's admin API as `caddy:2019` and
+nothing else can). Arcane project `hub`, compose:
+
+```yaml
+services:
+  hub:
+    image: ghcr.io/nickmackenzie1/lifesuite-hub:stable
+    container_name: hub
+    restart: unless-stopped
+    env_file: .env
+    user: "0:0"            # rootless Podman: root in the container is the box user, so /data is writable
+    ports: ["8686:8686"]
+    volumes: ["hub-data:/data"]
+    extra_hosts: ["id.mackenzie.house:host-gateway"]
+    networks: [default, house]
+volumes: { hub-data: {} }
+networks: { house: { external: true } }
+```
+
+and in its `.env`, besides the Pocket ID lines: `OLLAMA_URL=http://host.containers.internal:11434`,
+`CADDY_ADMIN_URL=http://caddy:2019`, `ARCANE_URL=http://host.containers.internal:3552`,
+`ROOM_HUB_URL=http://host.containers.internal:8686`. Caddy joins `house` too, its admin listens on `0.0.0.0:2019`
+with `origins caddy:2019`, and port 2019 is not published. Caddy reaches the Hub as `host.containers.internal:8686`.
+
 ## Add a room: set up once
 
 The Hub needs four things to set rooms up on its own. The Add a room page shows which are connected.

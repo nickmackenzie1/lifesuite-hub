@@ -14,13 +14,21 @@ const C = require('./config');
 const bp = require('./blueprint');
 
 const BOX = '192.168.4.25';
+// where the Hub finds Caddy's admin API and Arcane, and the Hub's address as rooms reach it. The defaults suit a Hub on
+// the NAS; a Hub on the box sets them in its .env (CADDY_ADMIN_URL=http://caddy:2019 over the shared `house` network,
+// ARCANE_URL=http://host.containers.internal:3552, ROOM_HUB_URL=http://host.containers.internal:8686).
+const DEF = {
+  caddy: String(process.env.CADDY_ADMIN_URL || `http://${BOX}:2019`).replace(/\/+$/, ''),
+  arcane: String(process.env.ARCANE_URL || `http://${BOX}:3552`).replace(/\/+$/, ''),
+  hub: String(process.env.ROOM_HUB_URL || 'http://192.168.4.21:8686').replace(/\/+$/, ''),
+};
 const conn = () => ({
   github: C.GITHUB_API,
   githubToken: db.keyValue('GITHUB_TOKEN') || C.GITHUB_TOKEN,
   pocket: (db.setting('build.pocket', '') || C.OIDC_ISSUER || 'https://id.mackenzie.house').replace(/\/+$/, ''),
   pocketKey: db.keyValue('POCKET_ID_API_KEY'),
-  caddy: db.setting('build.caddy', `http://${BOX}:2019`).replace(/\/+$/, ''),
-  arcane: db.setting('build.arcane', `http://${BOX}:3552`).replace(/\/+$/, ''),
+  caddy: db.setting('build.caddy', DEF.caddy).replace(/\/+$/, ''),
+  arcane: db.setting('build.arcane', DEF.arcane).replace(/\/+$/, ''),
   arcaneKey: db.keyValue('ARCANE_API_KEY'),
   arcaneEnv: db.setting('build.arcane_env', '0'),
 });
@@ -194,7 +202,7 @@ function composeFor(o) {
 function envFor(o, pocketOut, key) {
   return [
     'TZ=America/Toronto', 'OIDC_ISSUER=https://id.mackenzie.house', `OIDC_CLIENT_ID=${pocketOut.clientId}`, `OIDC_CLIENT_SECRET=${pocketOut.secret}`,
-    `APP_URL=https://${o.host}`, 'HUB_URL=http://192.168.4.21:8686', `HUB_KEY=${key}`, 'OLLAMA_URL=http://host.containers.internal:11434', '',
+    `APP_URL=https://${o.host}`, `HUB_URL=${DEF.hub}`, `HUB_KEY=${key}`, 'OLLAMA_URL=http://host.containers.internal:11434', '',
   ].join('\n');
 }
 
@@ -287,7 +295,7 @@ async function connections() {
 }
 function saveConnections(f) {
   const u = v => String(v || '').trim().replace(/\/+$/, '');
-  for (const [k, def] of [['pocket', C.OIDC_ISSUER || 'https://id.mackenzie.house'], ['caddy', `http://${BOX}:2019`], ['arcane', `http://${BOX}:3552`]]) {
+  for (const [k, def] of [['pocket', C.OIDC_ISSUER || 'https://id.mackenzie.house'], ['caddy', DEF.caddy], ['arcane', DEF.arcane]]) {
     const v = u(f.get(k));
     if (v && !/^https?:\/\/[^\s/]+(:\d+)?$/.test(v)) throw new db.HubError(`That ${k} address doesn’t look right (like http://192.168.4.25:2019).`);
     db.setSetting(`build.${k}`, v === def ? '' : v);
@@ -298,4 +306,4 @@ function saveConnections(f) {
 
 function start() { setInterval(() => caddyKeep().catch(() => {}), 5 * 60e3).unref(); }
 
-module.exports = { run, job, STEPS, connections, saveConnections, start, composeFor, caddyKeep, POLL_MS: 20000 };
+module.exports = { DEF, run, job, STEPS, connections, saveConnections, start, composeFor, caddyKeep, POLL_MS: 20000 };

@@ -133,7 +133,7 @@ function steps(o, key) {
       'TZ=America/Toronto',
       'OIDC_ISSUER=https://id.mackenzie.house', 'OIDC_CLIENT_ID=paste-from-pocket-id', 'OIDC_CLIENT_SECRET=paste-from-pocket-id',
       `APP_URL=https://${o.host}`,
-      `HUB_URL=http://${NAS}:8686`, `HUB_KEY=${key || 'make one on Family & keys (New key)'}`,
+      `HUB_URL=${String(process.env.ROOM_HUB_URL || `http://${NAS}:8686`).replace(/\/+$/, '')}`, `HUB_KEY=${key || 'make one on Family & keys (New key)'}`,
       `OLLAMA_URL=${o.where === 'box' ? 'http://host.containers.internal:11434' : `http://${BOX}:11434`}`,
     ].join('\n'),
     run: box
