@@ -11,5 +11,5 @@ __BUILD_LINE__    container_name: __ID__
       - ./data:/data
     # the House's names live on the TV box (Caddy); this way the room finds Pocket ID even if the router's DNS doesn't
     extra_hosts:
-      - "id.mackenzie.house:192.168.4.25"
+      - "id.mackenzie.house:__BOX_FROM_CONTAINER__"
 __SELINUX__

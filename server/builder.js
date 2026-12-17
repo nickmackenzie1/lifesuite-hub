@@ -124,7 +124,8 @@ async function caddyFind(c, timeout = 20000) {
 }
 async function caddy(o, c, note) {
   const has = await call(`${c.caddy}/id/${routeId(o.id)}`, { ok: [404, 500] });
-  const want = `${o.where === 'nas' ? '192.168.4.21' : BOX}:${o.port}`;
+  // Caddy runs in a rootless container on the box: the box itself is host.containers.internal from there
+  const want = `${o.where === 'nas' ? '192.168.4.21' : 'host.containers.internal'}:${o.port}`;
   if (has.status === 200 && JSON.stringify(has.json).includes(want)) { note(`${o.host} is already in Caddy`); return; }
   if (has.status === 200) await call(`${c.caddy}/id/${routeId(o.id)}`, { method: 'DELETE' });
   const at = await caddyFind(c);
@@ -183,7 +184,8 @@ function composeFor(o) {
     '    volumes:',
     '      - data:/data',
     '    extra_hosts:',
-    '      - "id.mackenzie.house:192.168.4.25"',
+    // on the box, a container can't reach the box at its own address (rootless Podman); host-gateway is the way back
+    '      - "id.mackenzie.house:host-gateway"',
     'volumes:',
     '  data:',
     '',
@@ -192,7 +194,7 @@ function composeFor(o) {
 function envFor(o, pocketOut, key) {
   return [
     'TZ=America/Toronto', 'OIDC_ISSUER=https://id.mackenzie.house', `OIDC_CLIENT_ID=${pocketOut.clientId}`, `OIDC_CLIENT_SECRET=${pocketOut.secret}`,
-    `APP_URL=https://${o.host}`, 'HUB_URL=http://192.168.4.21:8686', `HUB_KEY=${key}`, `OLLAMA_URL=http://${BOX}:11434`, '',
+    `APP_URL=https://${o.host}`, 'HUB_URL=http://192.168.4.21:8686', `HUB_KEY=${key}`, 'OLLAMA_URL=http://host.containers.internal:11434', '',
   ].join('\n');
 }
 

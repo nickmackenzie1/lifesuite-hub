@@ -135,11 +135,12 @@ test('one form: repo, client, address, image, running in Arcane; secrets only in
   assert.equal(c.pkceEnabled, true);
   // Caddy: the new address first in the wildcard block, pointing at the box
   assert.equal(caddyState.routes[0]['@id'], 'house-room-pantry');
-  assert.equal(caddyState.routes[0].handle[0].routes[0].handle[0].upstreams[0].dial, '192.168.4.25:8700');
+  assert.equal(caddyState.routes[0].handle[0].routes[0].handle[0].upstreams[0].dial, 'host.containers.internal:8700');
   // Arcane: the project, with the secret and a working room key in its .env, then started
   const p = arc.projects[0];
   assert.equal(p.name, 'pantry');
   assert.match(p.composeContent, /ghcr\.io\/nickmackenzie1\/pantry:stable/);
+  assert.match(p.composeContent, /id\.mackenzie\.house:host-gateway/);
   assert.match(p.envContent, /OIDC_CLIENT_ID=cid-1/);
   assert.match(p.envContent, /OIDC_CLIENT_SECRET=the-client-secret-123/);
   const key = /HUB_KEY=(\S+)/.exec(p.envContent)[1];

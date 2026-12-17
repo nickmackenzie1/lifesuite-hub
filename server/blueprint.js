@@ -36,7 +36,8 @@ function check(f) {
   return { name, id, about: about || `${name}, a room in the House.`, sub, host: `${sub}.mackenzie.house`, port, where, owner, made: new Date().toISOString().slice(0, 10) };
 }
 
-const target = o => `${o.where === 'nas' ? NAS : BOX}:${o.port}`;
+// as Caddy (a rootless container on the box) reaches it: the box itself is host.containers.internal from there
+const target = o => `${o.where === 'nas' ? NAS : 'host.containers.internal'}:${o.port}`;
 
 function values(o) {
   const box = o.where === 'box';
@@ -44,6 +45,9 @@ function values(o) {
     __NAME__: o.name, __UPPER__: o.name.toUpperCase(), __ID__: o.id, __PORT__: String(o.port), __HOST__: o.host,
     __ABOUT__: o.about, __OWNER__: o.owner, __DATE__: o.made, __INITIAL__: o.name[0].toUpperCase(), __TARGET__: target(o),
     __WHERE_NAME__: box ? 'the TV box (Arcane)' : 'the NAS',
+    // how a container reaches the box: from the box itself (rootless Podman) only through host-gateway
+    __BOX_FROM_CONTAINER__: box ? 'host-gateway' : BOX,
+    __OLLAMA__: box ? 'http://host.containers.internal:11434' : `http://${BOX}:11434`,
     __COMPOSE_NOTE__: box ? 'Paste into a new Arcane project; Arcane keeps the image up to date.' : 'deploy.sh builds it from git and follows the Hub’s Updates page.',
     __BUILD_LINE__: box ? '' : '    build: .\n',
     __SELINUX__: box ? '    # the box is Fedora Atomic with SELinux: let the container use the bind-mounted folder\n    security_opt:\n      - label=disable' : '',
@@ -130,7 +134,7 @@ function steps(o, key) {
       'OIDC_ISSUER=https://id.mackenzie.house', 'OIDC_CLIENT_ID=paste-from-pocket-id', 'OIDC_CLIENT_SECRET=paste-from-pocket-id',
       `APP_URL=https://${o.host}`,
       `HUB_URL=http://${NAS}:8686`, `HUB_KEY=${key || 'make one on Family & keys (New key)'}`,
-      `OLLAMA_URL=http://${BOX}:11434`,
+      `OLLAMA_URL=${o.where === 'box' ? 'http://host.containers.internal:11434' : `http://${BOX}:11434`}`,
     ].join('\n'),
     run: box
       ? `In Arcane: Projects → New, name it ${o.id}, paste the docker-compose.yml from the starter, and paste the lines above as its .env. Deploy.`
